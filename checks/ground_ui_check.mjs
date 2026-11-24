@@ -1,24 +1,47 @@
-// O TT&C de solo (ground_ttc.ino) entrega à USB cada mensagem RDT sem alteração, ou seja,
-// exatamente os quadros que o OBC montou. Este teste passa os quadros REAIS do OBC
-// (gravados por e2e com FRAMES_DIR) pelo StreamParser do ground_ui e confere se ele os entende.
-// Uso: node ground_ui_check.mjs <pasta TTC-Hermes/ground_ui> <pasta com T.bin P.bin H.bin Z.bin>
+// Estação de solo (TTC-Hermes/ground_ui) contra o OBC.
+//  Downlink: o ground_ttc.ino entrega à USB cada mensagem RDT sem alteração, ou seja, exatamente
+//  os quadros do OBC. Os quadros REAIS (gravados por e2e com FRAMES_DIR) passam pelo StreamParser.
+//  Uplink: o encodeCommand e os bits dos botões (types.ts) são comparados com customTypes.h do OBC.
+// Uso: node ground_ui_check.mjs <ground_ui> <pasta com T.bin P.bin H.bin Z.bin> <customTypes.h>
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const [ui, dir] = process.argv.slice(2);
+const [ui, dir, customTypes] = process.argv.slice(2);
 const proto = await import(pathToFileURL(path.join(ui, 'bridge', 'protocol.mjs')).href);
 let falhas = 0;
-const check = (ok, msg) => { console.log(`  ${ok ? 'ok   ' : 'FALHA'} ${msg}`); if (!ok) falhas++; };
+const check = (par, ok, msg) => {
+  console.log(`  ${ok ? 'ok   ' : 'FALHA'} ${msg}`);
+  console.log(`@@\t${par}\t${ok ? 1 : 0}\t${msg}`);
+  if (!ok) falhas++;
+};
 
-const quadros = ['T', 'P', 'H', 'Z'].map((k) => [k, fs.readFileSync(path.join(dir, `${k}.bin`))]);
-console.log(`ground_ui espera: 'T' = 1+${proto.TELEMETRY_SIZE} B, avião = ${proto.PLANE_SIZE} B`);
-for (const [k, q] of quadros) {
-  const p = new proto.StreamParser();
-  const ev = p.push(new Uint8Array(q), 0).filter((e) => e.kind !== 'noise');
-  const esperado = { T: 'telemetry', P: 'payload', H: 'thermal', Z: 'azimuth' }[k];
+// ---- downlink
+const nomes = { T: 'telemetria', P: 'aviões', H: 'térmico (TCS)', Z: 'azimute' };
+const esperado = { T: 'telemetry', P: 'payload', H: 'thermal', Z: 'azimuth' };
+for (const k of ['T', 'P', 'H', 'Z']) {
+  const q = fs.readFileSync(path.join(dir, `${k}.bin`));
+  const ev = new proto.StreamParser().push(new Uint8Array(q), 0).filter((e) => e.kind !== 'noise' && e.kind !== 'console');
   const viu = ev.map((e) => e.kind).join(',') || 'nada';
-  check(ev.length === 1 && (ev[0].kind === esperado || (k === 'T' && ev[0].kind === 'telemetry')),
-        `quadro '${k}' do OBC (${q.length} B) -> ground_ui viu: ${viu}`);
+  const ok = ev.length === 1 && ev[0].kind === esperado[k];
+  check('TTC-SOLO', ok, `quadro '${k}' (${nomes[k]}, ${q.length} B) do OBC: o solo reconheceu ${ok ? esperado[k] : `"${viu}" (descartou como ruído)`}`);
+}
+console.log(`@@M\tsolo_tamanhos\t${1 + proto.TELEMETRY_SIZE}\t${proto.PLANE_SIZE}`);
+
+// ---- uplink
+let encOk = true;
+for (let m = 0; m <= 0x0f; m++) {
+  const b = proto.encodeCommand(m);
+  if (b.length !== 1 || b[0] !== m) encOk = false;
+}
+check('TTC-OBC', encOk, 'solo codifica os 16 telecomandos 0x00-0x0F como 1 byte igual à máscara');
+const obcBits = {};
+for (const [, nome, v] of fs.readFileSync(customTypes, 'utf8').matchAll(/TC_BIT_(\w+)\s*=\s*0x([0-9A-Fa-f]+)/g)) {
+  obcBits[nome.toLowerCase()] = parseInt(v, 16);
+}
+const typesTs = fs.readFileSync(path.join(ui, 'src', 'types.ts'), 'utf8');
+for (const [, bit, key] of typesTs.matchAll(/\{\s*bit:\s*(\d+),\s*key:\s*'(\w+)'/g)) {
+  const ok = obcBits[key] === 1 << Number(bit);
+  check('TTC-OBC', ok, `botão "${key}" do solo = bit ${bit}; OBC TC_BIT_${key.toUpperCase()} = 0x${(obcBits[key] ?? 0).toString(16).padStart(2, '0')}`);
 }
 process.exit(falhas ? 1 : 0);

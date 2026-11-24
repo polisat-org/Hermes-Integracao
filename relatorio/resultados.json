@@ -1,0 +1,449 @@
+{
+ "gerado": "24/11/2026 13:24",
+ "versoes": [
+  {
+   "repo": "OBC",
+   "branch": "adcs_integration",
+   "commit": "7e6326f",
+   "data": "2026-11-21"
+  },
+  {
+   "repo": "ADCS",
+   "branch": "main",
+   "commit": "5f92e5a",
+   "data": "2026-11-24"
+  },
+  {
+   "repo": "TTC-Hermes",
+   "branch": "integracao-obc",
+   "commit": "7f3f69e",
+   "data": "2026-11-21"
+  },
+  {
+   "repo": "PLD-Thermal-Hermes",
+   "branch": "integracao-hermes-tcs",
+   "commit": "5545475",
+   "data": "2026-11-21"
+  }
+ ],
+ "variantes": [
+  "ADCS main",
+  "ADCS protocolo-estado"
+ ],
+ "checks": [
+  {
+   "par": "OBC",
+   "ok": true,
+   "msg": "testes do OBC (receptor do payload, downlink e parser do ADCS) no PC",
+   "variante": null
+  },
+  {
+   "par": "PLD",
+   "ok": true,
+   "msg": "49 testes do hermes-simples (Python)",
+   "variante": null
+  },
+  {
+   "par": "TTC",
+   "ok": true,
+   "msg": "9 testes do ground_ui (só o formato interno dele)",
+   "variante": null
+  },
+  {
+   "par": "TTC-OBC",
+   "ok": true,
+   "msg": "baud TT&C 9600 × OBC USART1 9600",
+   "variante": null
+  },
+  {
+   "par": "ADCS-OBC",
+   "ok": true,
+   "msg": "baud ADCS 9600 × OBC USART2 9600",
+   "variante": null
+  },
+  {
+   "par": "PLD-OBC",
+   "ok": true,
+   "msg": "baud PLD 115200 × OBC USART3 115200",
+   "variante": null
+  },
+  {
+   "par": "ADCS-PLD",
+   "ok": true,
+   "msg": "sem interface direta; usam UARTs diferentes do OBC (ADCS USART2, PLD USART3)",
+   "variante": null
+  },
+  {
+   "par": "ADCS-TTC",
+   "ok": true,
+   "msg": "sem interface direta; usam UARTs diferentes do OBC (ADCS USART2, TT&C USART1)",
+   "variante": null
+  },
+  {
+   "par": "PLD-TTC",
+   "ok": true,
+   "msg": "sem interface direta; usam UARTs diferentes do OBC (PLD USART3, TT&C USART1)",
+   "variante": null
+  },
+  {
+   "par": "PLD-OBC",
+   "ok": true,
+   "msg": "Pi manda 4112 B, OBC espera 4112 B por DMA",
+   "variante": null
+  },
+  {
+   "par": "PLD-OBC",
+   "ok": true,
+   "msg": "OBC: 2 válidos, 17 vazios, 1 descartados (esperado 2/17/1)",
+   "variante": null
+  },
+  {
+   "par": "PLD-OBC",
+   "ok": true,
+   "msg": "OBC rejeitou o trailer TCS do Pi (magic/versão/CRC)",
+   "variante": null
+  },
+  {
+   "par": "PLD-OBC",
+   "ok": true,
+   "msg": "OBC: menor sonda TCS = -125 (esperado -125 = -1,25 °C)",
+   "variante": null
+  },
+  {
+   "par": "OBC-TTC",
+   "ok": true,
+   "msg": "TT&C não reconheceu o quadro 'P' do OBC (58 B)",
+   "variante": null
+  },
+  {
+   "par": "OBC-TTC",
+   "ok": true,
+   "msg": "tamanho do 'P' = 58 B",
+   "variante": null
+  },
+  {
+   "par": "PLD-TTC",
+   "ok": true,
+   "msg": "contagem no 'P' = 2",
+   "variante": null
+  },
+  {
+   "par": "PLD-TTC",
+   "ok": true,
+   "msg": "avião 0: icao 0xE48C01",
+   "variante": null
+  },
+  {
+   "par": "PLD-TTC",
+   "ok": true,
+   "msg": "avião 0: posição -23.549999/-46.630001",
+   "variante": null
+  },
+  {
+   "par": "PLD-TTC",
+   "ok": true,
+   "msg": "avião 0: alt/vel/rumo",
+   "variante": null
+  },
+  {
+   "par": "PLD-TTC",
+   "ok": true,
+   "msg": "avião 0: last_pos_met_ms=11000 (esperado 11000)",
+   "variante": null
+  },
+  {
+   "par": "PLD-TTC",
+   "ok": true,
+   "msg": "avião 1 (sem posição)",
+   "variante": null
+  },
+  {
+   "par": "PLD-TTC",
+   "ok": true,
+   "msg": "avião 1: alt/vel",
+   "variante": null
+  },
+  {
+   "par": "OBC-TTC",
+   "ok": true,
+   "msg": "TT&C não reconheceu o quadro 'H' do OBC (33 B)",
+   "variante": null
+  },
+  {
+   "par": "PLD-TTC",
+   "ok": true,
+   "msg": "TT&C: CRC do TCS não confere",
+   "variante": null
+  },
+  {
+   "par": "PLD-TTC",
+   "ok": true,
+   "msg": "TT&C: sondas 2050 2100 -125 2200",
+   "variante": null
+  },
+  {
+   "par": "PLD-TTC",
+   "ok": true,
+   "msg": "TT&C: duty 40/0 missão 1 aviões 2 flags 1",
+   "variante": null
+  },
+  {
+   "par": "OBC-TTC",
+   "ok": true,
+   "msg": "Telemetry_t: OBC 85 B, TT&C 85 B",
+   "variante": null
+  },
+  {
+   "par": "OBC-TTC",
+   "ok": true,
+   "msg": "TT&C não reconheceu o 'T' (86 B)",
+   "variante": null
+  },
+  {
+   "par": "OBC-TTC",
+   "ok": true,
+   "msg": "RTC",
+   "variante": null
+  },
+  {
+   "par": "OBC-TTC",
+   "ok": true,
+   "msg": "mecânica",
+   "variante": null
+  },
+  {
+   "par": "OBC-TTC",
+   "ok": true,
+   "msg": "EPS barramentos",
+   "variante": null
+  },
+  {
+   "par": "OBC-TTC",
+   "ok": true,
+   "msg": "painéis",
+   "variante": null
+  },
+  {
+   "par": "OBC-TTC",
+   "ok": true,
+   "msg": "carregadores/ADC",
+   "variante": null
+  },
+  {
+   "par": "OBC-TTC",
+   "ok": true,
+   "msg": "angulo_apontamento='270.5'",
+   "variante": null
+  },
+  {
+   "par": "OBC-TTC",
+   "ok": true,
+   "msg": "baterias",
+   "variante": null
+  },
+  {
+   "par": "ADCS-OBC",
+   "ok": true,
+   "msg": "baud ADCS 9600 x OBC 9600",
+   "variante": "ADCS main"
+  },
+  {
+   "par": "ADCS-OBC",
+   "ok": true,
+   "msg": "códigos de comando 1-4",
+   "variante": "ADCS main"
+  },
+  {
+   "par": "ADCS-OBC",
+   "ok": false,
+   "msg": "ADCS não implementa o comando 5 (reinício) que o OBC envia após 5 falhas",
+   "variante": "ADCS main"
+  },
+  {
+   "par": "ADCS-OBC",
+   "ok": false,
+   "msg": "ADCS não envia o estado \"SDBF!\": o OBC conta falha a cada 5 s sem ele e reinicia o ADCS",
+   "variante": "ADCS main"
+  },
+  {
+   "par": "ADCS-OBC",
+   "ok": true,
+   "msg": "varredura 000.0-359.9: 3611 de 3611 azimutes do ADCS lidos certos pelo OBC",
+   "variante": "ADCS main"
+  },
+  {
+   "par": "ADCS-TTC",
+   "ok": true,
+   "msg": "azimutes repassados no quadro 'Z': 3611 de 3611 aceitos pelo TT&C",
+   "variante": "ADCS main"
+  },
+  {
+   "par": "TTC-OBC",
+   "ok": true,
+   "msg": "CMD_MAX do TT&C = 0x0F, máscara do OBC = 0x0F",
+   "variante": null
+  },
+  {
+   "par": "ADCS-OBC",
+   "ok": true,
+   "msg": "baud ADCS 9600 x OBC 9600",
+   "variante": "ADCS protocolo-estado"
+  },
+  {
+   "par": "ADCS-OBC",
+   "ok": true,
+   "msg": "códigos de comando 1-4",
+   "variante": "ADCS protocolo-estado"
+  },
+  {
+   "par": "ADCS-OBC",
+   "ok": true,
+   "msg": "comando de reinício: ADCS 5 x OBC 5",
+   "variante": "ADCS protocolo-estado"
+  },
+  {
+   "par": "ADCS-OBC",
+   "ok": true,
+   "msg": "varredura 000.0-359.9: 3611 de 3611 azimutes do ADCS lidos certos pelo OBC",
+   "variante": "ADCS protocolo-estado"
+  },
+  {
+   "par": "ADCS-OBC",
+   "ok": true,
+   "msg": "estado SDBF!: 516 de 516 mensagens decodificadas certas pelo OBC",
+   "variante": "ADCS protocolo-estado"
+  },
+  {
+   "par": "ADCS-TTC",
+   "ok": true,
+   "msg": "azimutes repassados no quadro 'Z': 3611 de 3611 aceitos pelo TT&C",
+   "variante": "ADCS protocolo-estado"
+  },
+  {
+   "par": "TTC-SOLO",
+   "ok": false,
+   "msg": "quadro 'T' (telemetria, 86 B) do OBC: o solo reconheceu \"nada\" (descartou como ruído)",
+   "variante": null
+  },
+  {
+   "par": "TTC-SOLO",
+   "ok": false,
+   "msg": "quadro 'P' (aviões, 58 B) do OBC: o solo reconheceu \"nada\" (descartou como ruído)",
+   "variante": null
+  },
+  {
+   "par": "TTC-SOLO",
+   "ok": false,
+   "msg": "quadro 'H' (térmico (TCS), 33 B) do OBC: o solo reconheceu \"nada\" (descartou como ruído)",
+   "variante": null
+  },
+  {
+   "par": "TTC-SOLO",
+   "ok": false,
+   "msg": "quadro 'Z' (azimute, 6 B) do OBC: o solo reconheceu \"nada\" (descartou como ruído)",
+   "variante": null
+  },
+  {
+   "par": "TTC-OBC",
+   "ok": true,
+   "msg": "solo codifica os 16 telecomandos 0x00-0x0F como 1 byte igual à máscara",
+   "variante": null
+  },
+  {
+   "par": "TTC-OBC",
+   "ok": true,
+   "msg": "botão \"mission\" do solo = bit 0; OBC TC_BIT_MISSION = 0x01",
+   "variante": null
+  },
+  {
+   "par": "TTC-OBC",
+   "ok": true,
+   "msg": "botão \"deploy\" do solo = bit 1; OBC TC_BIT_DEPLOY = 0x02",
+   "variante": null
+  },
+  {
+   "par": "TTC-OBC",
+   "ok": true,
+   "msg": "botão \"detumbling\" do solo = bit 2; OBC TC_BIT_DETUMBLING = 0x04",
+   "variante": null
+  },
+  {
+   "par": "TTC-OBC",
+   "ok": true,
+   "msg": "botão \"pointing\" do solo = bit 3; OBC TC_BIT_POINTING = 0x08",
+   "variante": null
+  }
+ ],
+ "quadros": [
+  {
+   "nome": "Telemetria 'T'",
+   "obc": 86,
+   "solo": 80
+  },
+  {
+   "nome": "Avião (registro)",
+   "obc": 28,
+   "solo": 16
+  },
+  {
+   "nome": "Térmico 'H'",
+   "obc": 33,
+   "solo": null
+  },
+  {
+   "nome": "Azimute 'Z'",
+   "obc": 6,
+   "solo": null
+  }
+ ],
+ "uart_pld": [
+  {
+   "baud": 9600,
+   "s": 4.283333333333333
+  },
+  {
+   "baud": 115200,
+   "s": 0.35694444444444445
+  }
+ ],
+ "uart_ttc": {
+  "bytes": 632.1666666666666,
+  "s": 0.6585069444444444
+ },
+ "lora": [
+  {
+   "kbps": 2.4,
+   "seg": {
+    "P": 2.34,
+    "H": 0.20333333333333334,
+    "Z": 0.5666666666666667,
+    "T": 0.03166666666666667,
+    "ACK": 0.5541666666666667
+   }
+  },
+  {
+   "kbps": 4.8,
+   "seg": {
+    "P": 1.17,
+    "H": 0.10166666666666667,
+    "Z": 0.2833333333333333,
+    "T": 0.015833333333333335,
+    "ACK": 0.5541666666666667
+   }
+  },
+  {
+   "kbps": 9.6,
+   "seg": {
+    "P": 0.585,
+    "H": 0.050833333333333335,
+    "Z": 0.14166666666666666,
+    "T": 0.007916666666666667,
+    "ACK": 0.5541666666666667
+   }
+  }
+ ],
+ "azimutes": [
+  "3611",
+  "0"
+ ]
+}

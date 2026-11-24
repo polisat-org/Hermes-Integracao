@@ -36,7 +36,7 @@ git submodule update --remote
 ## Verificação de compatibilidade
 
 ```bash
-./checks/run_all.sh
+./checks/run_all.sh   # também gera relatorio/compatibilidade.html e relatorio/resultados.json
 ```
 
 O script roda os testes de cada repositório e depois testes cruzados com o código real de cada lado:

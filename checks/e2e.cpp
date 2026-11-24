@@ -42,7 +42,11 @@ static void grava(const char *nome, const uint8_t *q, size_t n) {
   FILE *f = fopen(path, "wb");
   if (f) { fwrite(q, 1, n, f); fclose(f); }
 }
-#define CHECK(cond, ...) do { if (cond) { oks++; } else { falhas++; printf("  FALHA: " __VA_ARGS__); printf("\n"); } } while (0)
+// Par de subsistemas da verificação atual (vai para o results.json da página).
+static const char *g_par = "";
+#define CHECK(cond, ...) do { bool ok_ = (cond); if (ok_) oks++; else falhas++; \
+  if (!ok_) { printf("  FALHA: " __VA_ARGS__); printf("\n"); } \
+  printf("@@\t%s\t%d\t", g_par, ok_ ? 1 : 0); printf(__VA_ARGS__); printf("\n"); } while (0)
 static bool perto(float a, float b) { return fabsf(a - b) < 1e-3f; }
 
 // Passa um quadro do OBC pelo parser do TT&C, byte a byte, com lixo antes.
@@ -58,6 +62,7 @@ static void testaPayload(const char *arq) {
   static uint8_t bloco[8192];
   size_t n = f ? fread(bloco, 1, sizeof bloco, f) : 0;
   if (f) fclose(f);
+  g_par = "PLD-OBC";
   CHECK(n == obc_frame_size_payload_rx(), "Pi manda %zu B, OBC espera %zu B por DMA", n, obc_frame_size_payload_rx());
   if (n != obc_frame_size_payload_rx()) return;
 
@@ -73,12 +78,14 @@ static void testaPayload(const char *arq) {
   CHECK(tcsOk == 1, "OBC rejeitou o trailer TCS do Pi (magic/versão/CRC)");
   CHECK(tmin == -125, "OBC: menor sonda TCS = %d (esperado -125 = -1,25 °C)", tmin);
 
+  g_par = "OBC-TTC";
   ObcFrameParser p;
   uint32_t t = 0;
   const uint8_t lixo[] = {0x00, 0xFF, 0x13};
   for (uint8_t b : lixo) p.feed(b, t++);
   CHECK(ttcRecebe(p, qP, lP, t), "TT&C não reconheceu o quadro 'P' do OBC (%zu B)", lP);
   CHECK(lP == PAYLOAD_HEADER_SIZE + 2 * sizeof(Plane_t), "tamanho do 'P' = %zu B", lP);
+  g_par = "PLD-TTC";
   CHECK(qP[1] == 2, "contagem no 'P' = %u", qP[1]);
   Plane_t a, b;
   memcpy(&a, &qP[2], sizeof a);
@@ -90,9 +97,11 @@ static void testaPayload(const char *arq) {
   CHECK(b.icao == 0x4B1817 && isnan(b.latitude) && isnan(b.longitude) && b.last_pos_met_ms == 0, "avião 1 (sem posição)");
   CHECK(perto(b.altitude_ft, 1000) && perto(b.velocity_kt, 120), "avião 1: alt/vel");
 
+  g_par = "OBC-TTC";
   CHECK(ttcRecebe(p, qH, lH, t), "TT&C não reconheceu o quadro 'H' do OBC (%zu B)", lH);
   TcsStatus_t h;
   memcpy(&h, &qH[1], sizeof h);
+  g_par = "PLD-TTC";
   CHECK(h.crc == crc16_ccitt_false(&qH[1], 30), "TT&C: CRC do TCS não confere");
   CHECK(h.temp_x100[0] == 2050 && h.temp_x100[1] == 2100 && h.temp_x100[2] == -125 && h.temp_x100[3] == 2200,
         "TT&C: sondas %d %d %d %d", h.temp_x100[0], h.temp_x100[1], h.temp_x100[2], h.temp_x100[3]);
@@ -102,6 +111,7 @@ static void testaPayload(const char *arq) {
 
 static void testaTelemetria() {
   printf("[OBC -> TT&C] quadro 'T' (Telemetry_t)\n");
+  g_par = "OBC-TTC";
   CHECK(obc_sizeof_telemetry() == sizeof(::Telemetry_t), "Telemetry_t: OBC %zu B, TT&C %zu B",
         obc_sizeof_telemetry(), sizeof(::Telemetry_t));
   uint8_t q[256];
@@ -129,6 +139,7 @@ static void testaTelemetria() {
 
 static void testaAdcs() {
   printf("[ADCS -> OBC -> TT&C] azimute \"ddd.d\"%s\n", ADCS_TEM_ESTADO ? " e estado \"SDBF!\"" : "");
+  g_par = "ADCS-OBC";
   CHECK(UART_BAUD == obc_adcs_baud(), "baud ADCS %lu x OBC %u", (unsigned long)UART_BAUD, obc_adcs_baud());
   CHECK(CMD_DETUMBLING_INICIA == obc_adcs_cmd(0) && CMD_DETUMBLING_PARA == obc_adcs_cmd(1)
         && CMD_AZIMUTE_INICIA == obc_adcs_cmd(2) && CMD_AZIMUTE_PARA == obc_adcs_cmd(3), "códigos de comando 1-4");
@@ -142,7 +153,7 @@ static void testaAdcs() {
   ObcLink link;
   link.begin();
   obc_adcs_reset();
-  int erros = 0, total = 0;
+  int erros = 0, total = 0, errosZ = 0, estados = 0, errosEst = 0;
   // Todos os azimutes de 0.0 a 359.9 (e bordas), intercalados com estados, num fluxo contínuo.
   for (int d = -5; d <= 3605; d++) {
     float az = d / 10.0f;
@@ -166,23 +177,31 @@ static void testaAdcs() {
         size_t n = obc_build_Z(rx, q);
         ObcFrameParser p;
         uint32_t t = 0;
-        if (!ttcRecebe(p, q, n, t)) erros++;
+        if (!ttcRecebe(p, q, n, t)) errosZ++;
       } else if (tipo == 2) {
 #if ADCS_TEM_ESTADO
         int k = d;
-        if (est[0] != (k & 1) || est[1] != ((k >> 1) & 1) || est[2] != (k / 7) % 5) erros++;
+        estados++;
+        if (est[0] != (k & 1) || est[1] != ((k >> 1) & 1) || est[2] != (k / 7) % 5) errosEst++;
 #endif
       }
     }
     if (!viuAz) erros++;
     total++;
   }
-  CHECK(erros == 0, "%d de %d mensagens do ADCS não chegaram certas ao OBC/TT&C", erros, total);
+  CHECK(erros == 0, "varredura 000.0-359.9: %d de %d azimutes do ADCS lidos certos pelo OBC", total - erros, total);
+#if ADCS_TEM_ESTADO
+  CHECK(errosEst == 0 && estados > 0, "estado SDBF!: %d de %d mensagens decodificadas certas pelo OBC", estados - errosEst, estados);
+#endif
+  printf("@@M\tazimutes\t%d\t%d\n", total, erros);
+  g_par = "ADCS-TTC";
+  CHECK(errosZ == 0, "azimutes repassados no quadro 'Z': %d de %d aceitos pelo TT&C", total - errosZ, total);
 }
 
 static void testaTelecomandos() {
   printf("[TT&C -> OBC] telecomandos de 1 byte (bits Mission/Deploy/Detumbling/Pointing)\n");
   // O TT&C repassa ao OBC qualquer byte <= CMD_MAX; o OBC aceita só bits em 0x0F.
+  g_par = "TTC-OBC";
   CHECK(CMD_MAX == 0x0F, "CMD_MAX do TT&C = 0x%02X, máscara do OBC = 0x0F", CMD_MAX);
 }
 
