@@ -23,10 +23,25 @@ for (const k of ['T', 'P', 'H', 'Z']) {
   const q = fs.readFileSync(path.join(dir, `${k}.bin`));
   const ev = new proto.StreamParser().push(new Uint8Array(q), 0).filter((e) => e.kind !== 'noise' && e.kind !== 'console');
   const viu = ev.map((e) => e.kind).join(',') || 'nada';
-  const ok = ev.length === 1 && ev[0].kind === esperado[k];
-  check('TTC-SOLO', ok, `quadro '${k}' (${nomes[k]}, ${q.length} B) do OBC: o solo reconheceu ${ok ? esperado[k] : `"${viu}" (descartou como ruído)`}`);
+  // além do tipo, confere campos conhecidos (valores do obc_build_T / bloco do payload / "270.5")
+  const e = ev[0] ?? {};
+  const campos = {
+    T: () => e.data.tensao_bateria_1 === 3201 && e.data.carga_bateria_2 === 3304 && e.data.angulo_apontamento === '270.5'
+      && e.data.taxa_carga_descarga_bateria_1 === -35 && Math.abs(e.data.tensao_13v8 - 12.5) < 1e-4,
+    P: () => e.planes.length === q[1] && e.planes.every((p) => p.icao > 0),
+    H: () => e.data.crc_ok && e.data.magic === 'TCS1',
+    Z: () => e.value === 270.5,
+  };
+  const ok = ev.length === 1 && ev[0].kind === esperado[k] && campos[k]();
+  check('ANTENA-SOLO', ok, `quadro '${k}' (${nomes[k]}, ${q.length} B) do OBC, repassado pela antena: o ground_ui reconheceu ${ok ? esperado[k] : `"${viu}" (descartou como ruído)`}`);
 }
-console.log(`@@M\tsolo_tamanhos\t${1 + proto.TELEMETRY_SIZE}\t${proto.PLANE_SIZE}`);
+// USB entre o ESP32 da antena (ground_ttc.ino) e a ponte do ground_ui (bridge/server.mjs)
+const ino = fs.readFileSync(path.join(ui, '..', 'firmware', 'ground_ttc', 'ground_ttc.ino'), 'utf8');
+const srv = fs.readFileSync(path.join(ui, 'bridge', 'server.mjs'), 'utf8');
+const bAntena = Number((ino.match(/Serial\.begin\((\d+)\)/) || [])[1]);
+const bPonte = Number((srv.match(/opt\('baud',\s*(\d+)\)/) || [])[1]);
+check('ANTENA-SOLO', bAntena === bPonte, `USB: antena (ground_ttc) a ${bAntena} × ponte do ground_ui a ${bPonte}`);
+console.log(`@@M\tsolo_tamanhos\t${1 + proto.TELEMETRY_SIZE}\t${proto.PLANE_SIZE}\t${proto.THERMAL_SIZE ? 1 + proto.THERMAL_SIZE : '?'}\t${proto.AZIMUTH_LEN ? 1 + proto.AZIMUTH_LEN : '?'}`);
 
 // ---- uplink
 let encOk = true;

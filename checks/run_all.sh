@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verificação de compatibilidade entre OBC, ADCS, TTC-Hermes e PLD-Thermal-Hermes, par a par.
+# Verificação de compatibilidade entre OBC, ADCS, TTC-Hermes (satélite e antena de solo) e PLD-Thermal-Hermes, par a par.
 #   ./checks/run_all.sh          roda tudo e gera relatorio/resultados.json + relatorio/compatibilidade.html
 #   ADCS_REF=origin/<branch> ./checks/run_all.sh   compara também o ADCS de outra branch
 # Requer: gcc, g++, python3, node.
@@ -70,7 +70,7 @@ roda_e2e() {   # $1 = pasta adcs_firmware, $2 = rótulo
     && FRAMES_DIR="$OUT" "$OUT/e2e" "$OUT/bloco.bin"
 }
 roda_e2e "$ROOT/ADCS/adcs_firmware" "ADCS $(git -C "$ROOT/ADCS" rev-parse --abbrev-ref HEAD)"
-for ref in ${ADCS_REF:-origin/protocolo-estado}; do
+for ref in ${ADCS_REF:-}; do   # já mesclado na main; use ADCS_REF=origin/<branch> para comparar outra
   if git -C "$ROOT/ADCS" rev-parse -q --verify "$ref" >/dev/null; then
     rm -rf "$OUT/adcs_ref"; mkdir -p "$OUT/adcs_ref"
     git -C "$ROOT/ADCS" archive "$ref" adcs_firmware | tar -x -C "$OUT/adcs_ref"
@@ -80,7 +80,19 @@ for ref in ${ADCS_REF:-origin/protocolo-estado}; do
 done
 echo "@@V	-"
 
-passo "OBC <-> estação de solo (TTC-Hermes/ground_ui)"
+passo "TT&C do satélite <-> antena de solo (cubesat_ttc.ino x ground_ttc.ino, E32 simulado)"
+SR="$HERE/stubs_radio"
+g++ -std=gnu++17 -O1 -w -c -I"$SR" -DNS=sat -DSAT -DSKETCH="\"$TTC/cubesat_ttc/cubesat_ttc.ino\"" "$HERE/radio_placa.cpp" -o "$OUT/r_sat.o" \
+ && g++ -std=gnu++17 -O1 -w -c -I"$SR" -DNS=gnd -DSKETCH="\"$TTC/ground_ttc/ground_ttc.ino\"" "$HERE/radio_placa.cpp" -o "$OUT/r_gnd.o" \
+ && g++ -std=gnu++17 -O1 -Wall -c -I"$SR" -I"$TTC/common" "$HERE/radio_link.cpp" -o "$OUT/r_link.o" \
+ && g++ "$OUT/r_sat.o" "$OUT/r_gnd.o" "$OUT/r_link.o" -lpthread -o "$OUT/radio_link" \
+ || r TTC-ANTENA 0 "não compilou os sketches cubesat_ttc/ground_ttc no PC"
+if [ -x "$OUT/radio_link" ]; then
+  "$OUT/radio_link" "$OUT" completo                   # E32 de fábrica: 2,4 kbps, canal 0x17
+  AIR_SPED=0x1C "$OUT/radio_link" "$OUT" ciclo        # mesma carga com os dois módulos a 9,6 kbps
+fi
+
+passo "Antena de solo <-> interface de solo (TTC-Hermes/ground_ui)"
 node "$HERE/ground_ui_check.mjs" "$ROOT/TTC-Hermes/ground_ui" "$OUT" "$CORE/Inc/customTypes.h"
 
 # versões testadas

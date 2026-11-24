@@ -4,10 +4,10 @@ Repositório de integração da Missão Hermes (POLISAT). Junta os quatro subsis
 
 | Pasta | Repositório | Branch acompanhada |
 |---|---|---|
-| `OBC/` | polisat-org/OBC | `adcs_integration` |
+| `OBC/` | polisat-org/OBC | `main` |
 | `ADCS/` | polisat-org/ADCS (privado) | `main` |
-| `TTC-Hermes/` | polisat-org/TTC-Hermes | `integracao-obc` |
-| `PLD-Thermal-Hermes/` | polisat-org/PLD-Thermal-Hermes | `integracao-hermes-tcs` |
+| `TTC-Hermes/` | polisat-org/TTC-Hermes | `main` |
+| `PLD-Thermal-Hermes/` | polisat-org/PLD-Thermal-Hermes | `main` |
 
 Resultado da análise: **[COMPATIBILIDADE.md](COMPATIBILIDADE.md)**.
 
@@ -44,9 +44,11 @@ O script roda os testes de cada repositório e depois testes cruzados com o cód
 - **PLD → OBC → TT&C:** gera o bloco de 4112 B com o `pack_planes` e o `TcsLeitor` do payload. O bloco passa por `payload_downlink.c` do OBC e os quadros resultantes pelo `ObcFrameParser` do TT&C.
 - **OBC → TT&C:** monta o `Telemetry_t` do OBC com um valor diferente em cada campo e decodifica com o struct do TT&C.
 - **ADCS → OBC → TT&C:** usa o `obc_link.cpp` do ADCS, compilado no PC com stubs de Arduino. Passa todos os azimutes de 000.0 a 359.9, intercalados com estados `SDBF!`, pelo `adcs_link.c` do OBC e depois pelo quadro `Z` do TT&C.
-- **OBC → estação de solo:** os quadros reais do OBC passam pelo `ground_ui/bridge/protocol.mjs`.
+- **TT&C do satélite ↔ antena de solo:** o `cubesat_ttc.ino` e o `ground_ttc.ino` reais rodam lado a lado com o E32 simulado (`checks/radio_link.cpp`): quadros do OBC até a USB do PC, telecomandos até o OBC, perdas, TC durante downlink e um ciclo de missão a 2,4 e 9,6 kbps.
+- **Antena de solo → interface de solo:** os quadros reais do OBC passam pelo `ground_ui/bridge/protocol.mjs`.
 - **Configuração:** confere se os baud rates batem dos dois lados de cada UART.
+- **Testes de cada repositório:** OBC (payload, ADCS e leitura de EPS com I2C simulado), PLD (Python) e `ground_ui` (parser).
 
-Ele testa o ADCS que estiver checado e também a branch `origin/protocolo-estado`. Para testar outra branch: `ADCS_REF=origin/<branch> ./checks/run_all.sh`.
+Para comparar também outra branch do ADCS: `ADCS_REF=origin/<branch> ./checks/run_all.sh`.
 
 Requisitos: `gcc`, `g++`, `python3`, `node`.

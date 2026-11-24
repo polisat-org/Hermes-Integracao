@@ -1,34 +1,33 @@
 {
- "gerado": "24/11/2026 13:24",
+ "gerado": "24/11/2026 15:22",
  "versoes": [
   {
    "repo": "OBC",
-   "branch": "adcs_integration",
-   "commit": "7e6326f",
-   "data": "2026-11-21"
+   "branch": "main",
+   "commit": "bb9d552",
+   "data": "2026-11-24"
   },
   {
    "repo": "ADCS",
    "branch": "main",
-   "commit": "5f92e5a",
+   "commit": "5ab23a9",
    "data": "2026-11-24"
   },
   {
    "repo": "TTC-Hermes",
-   "branch": "integracao-obc",
-   "commit": "7f3f69e",
-   "data": "2026-11-21"
+   "branch": "main",
+   "commit": "8a36c47",
+   "data": "2026-11-24"
   },
   {
    "repo": "PLD-Thermal-Hermes",
-   "branch": "integracao-hermes-tcs",
+   "branch": "main",
    "commit": "5545475",
    "data": "2026-11-21"
   }
  ],
  "variantes": [
-  "ADCS main",
-  "ADCS protocolo-estado"
+  "ADCS main"
  ],
  "checks": [
   {
@@ -46,7 +45,7 @@
   {
    "par": "TTC",
    "ok": true,
-   "msg": "9 testes do ground_ui (só o formato interno dele)",
+   "msg": "11 testes do ground_ui (só o formato interno dele)",
    "variante": null
   },
   {
@@ -255,20 +254,20 @@
   },
   {
    "par": "ADCS-OBC",
-   "ok": false,
-   "msg": "ADCS não implementa o comando 5 (reinício) que o OBC envia após 5 falhas",
-   "variante": "ADCS main"
-  },
-  {
-   "par": "ADCS-OBC",
-   "ok": false,
-   "msg": "ADCS não envia o estado \"SDBF!\": o OBC conta falha a cada 5 s sem ele e reinicia o ADCS",
+   "ok": true,
+   "msg": "comando de reinício: ADCS 5 x OBC 5",
    "variante": "ADCS main"
   },
   {
    "par": "ADCS-OBC",
    "ok": true,
    "msg": "varredura 000.0-359.9: 3611 de 3611 azimutes do ADCS lidos certos pelo OBC",
+   "variante": "ADCS main"
+  },
+  {
+   "par": "ADCS-OBC",
+   "ok": true,
+   "msg": "estado SDBF!: 516 de 516 mensagens decodificadas certas pelo OBC",
    "variante": "ADCS main"
   },
   {
@@ -284,63 +283,141 @@
    "variante": null
   },
   {
-   "par": "ADCS-OBC",
+   "par": "TTC-ANTENA",
    "ok": true,
-   "msg": "baud ADCS 9600 x OBC 9600",
-   "variante": "ADCS protocolo-estado"
-  },
-  {
-   "par": "ADCS-OBC",
-   "ok": true,
-   "msg": "códigos de comando 1-4",
-   "variante": "ADCS protocolo-estado"
-  },
-  {
-   "par": "ADCS-OBC",
-   "ok": true,
-   "msg": "comando de reinício: ADCS 5 x OBC 5",
-   "variante": "ADCS protocolo-estado"
-  },
-  {
-   "par": "ADCS-OBC",
-   "ok": true,
-   "msg": "varredura 000.0-359.9: 3611 de 3611 azimutes do ADCS lidos certos pelo OBC",
-   "variante": "ADCS protocolo-estado"
-  },
-  {
-   "par": "ADCS-OBC",
-   "ok": true,
-   "msg": "estado SDBF!: 516 de 516 mensagens decodificadas certas pelo OBC",
-   "variante": "ADCS protocolo-estado"
-  },
-  {
-   "par": "ADCS-TTC",
-   "ok": true,
-   "msg": "azimutes repassados no quadro 'Z': 3611 de 3611 aceitos pelo TT&C",
-   "variante": "ADCS protocolo-estado"
-  },
-  {
-   "par": "TTC-SOLO",
-   "ok": false,
-   "msg": "quadro 'T' (telemetria, 86 B) do OBC: o solo reconheceu \"nada\" (descartou como ruído)",
+   "msg": "potência: satélite OPTION 0x44, solo 0x44 (20 dBm = bits 1-0 em 00)",
    "variante": null
   },
   {
-   "par": "TTC-SOLO",
-   "ok": false,
-   "msg": "quadro 'P' (aviões, 58 B) do OBC: o solo reconheceu \"nada\" (descartou como ruído)",
+   "par": "TTC-ANTENA",
+   "ok": true,
+   "msg": "endereço/taxa/canal iguais: sat 0000 SPED 1A CHAN 17 × solo 0000 SPED 1A CHAN 17 (o configure() só muda a potência)",
    "variante": null
   },
   {
-   "par": "TTC-SOLO",
-   "ok": false,
-   "msg": "quadro 'H' (térmico (TCS), 33 B) do OBC: o solo reconheceu \"nada\" (descartou como ruído)",
+   "par": "TTC-OBC",
+   "ok": true,
+   "msg": "cubesat_ttc: UART do OBC a 9600 (OBC USART1 9600)",
    "variante": null
   },
   {
-   "par": "TTC-SOLO",
-   "ok": false,
-   "msg": "quadro 'Z' (azimute, 6 B) do OBC: o solo reconheceu \"nada\" (descartou como ruído)",
+   "par": "TTC-ANTENA",
+   "ok": true,
+   "msg": "quadro T telemetria (86 B) chegou idêntico na USB do solo em 0.7 s",
+   "variante": null
+  },
+  {
+   "par": "TTC-ANTENA",
+   "ok": true,
+   "msg": "quadro P aviões (2) (58 B) chegou idêntico na USB do solo em 0.6 s",
+   "variante": null
+  },
+  {
+   "par": "TTC-ANTENA",
+   "ok": true,
+   "msg": "quadro H térmico (33 B) chegou idêntico na USB do solo em 0.4 s",
+   "variante": null
+  },
+  {
+   "par": "TTC-ANTENA",
+   "ok": true,
+   "msg": "quadro Z azimute (6 B) chegou idêntico na USB do solo em 0.2 s",
+   "variante": null
+  },
+  {
+   "par": "TTC-ANTENA",
+   "ok": true,
+   "msg": "quadro P aviões (20, 562 B) (562 B) chegou idêntico na USB do solo em 4.4 s",
+   "variante": null
+  },
+  {
+   "par": "TTC-ANTENA",
+   "ok": true,
+   "msg": "OBC recebeu os 16 telecomandos 0x00-0x0F, uma vez cada e em ordem (16 bytes)",
+   "variante": null
+  },
+  {
+   "par": "TTC-ANTENA",
+   "ok": true,
+   "msg": "solo devolveu 'A' cmd OK (0x00) ao PC para 16 de 16 telecomandos",
+   "variante": null
+  },
+  {
+   "par": "TTC-ANTENA",
+   "ok": true,
+   "msg": "downlink do 'P' de 562 B completo apesar do telecomando no meio",
+   "variante": null
+  },
+  {
+   "par": "TTC-ANTENA",
+   "ok": true,
+   "msg": "telecomando 0x05 entregue ao OBC durante o downlink (1 byte(s))",
+   "variante": null
+  },
+  {
+   "par": "TTC-ANTENA",
+   "ok": true,
+   "msg": "'P' de 562 B entregue uma vez só (fragmento e ACK retransmitidos; 1 quadro(s) novo(s))",
+   "variante": null
+  },
+  {
+   "par": "TTC-ANTENA",
+   "ok": true,
+   "msg": "telecomando 0x09 com o ACK do satélite perdido: OBC recebeu 1 vez(es) (esperado 1, sem duplicata)",
+   "variante": null
+  },
+  {
+   "par": "TTC-ANTENA",
+   "ok": true,
+   "msg": "ciclo a 2.4 kbps: 22 de 22 quadros chegaram ao solo",
+   "variante": null
+  },
+  {
+   "par": "TTC-ANTENA",
+   "ok": true,
+   "msg": "ciclo a 2.4 kbps: o solo terminou de receber 2.6 s depois do último quadro do OBC; canal ocupado 69% do tempo (estimativa)",
+   "variante": null
+  },
+  {
+   "par": "TTC-ANTENA",
+   "ok": true,
+   "msg": "ciclo a 9.6 kbps: 22 de 22 quadros chegaram ao solo",
+   "variante": null
+  },
+  {
+   "par": "TTC-ANTENA",
+   "ok": true,
+   "msg": "ciclo a 9.6 kbps: o solo terminou de receber 0.1 s depois do último quadro do OBC; canal ocupado 20% do tempo (estimativa)",
+   "variante": null
+  },
+  {
+   "par": "ANTENA-SOLO",
+   "ok": true,
+   "msg": "quadro 'T' (telemetria, 86 B) do OBC, repassado pela antena: o ground_ui reconheceu telemetry",
+   "variante": null
+  },
+  {
+   "par": "ANTENA-SOLO",
+   "ok": true,
+   "msg": "quadro 'P' (aviões, 58 B) do OBC, repassado pela antena: o ground_ui reconheceu payload",
+   "variante": null
+  },
+  {
+   "par": "ANTENA-SOLO",
+   "ok": true,
+   "msg": "quadro 'H' (térmico (TCS), 33 B) do OBC, repassado pela antena: o ground_ui reconheceu thermal",
+   "variante": null
+  },
+  {
+   "par": "ANTENA-SOLO",
+   "ok": true,
+   "msg": "quadro 'Z' (azimute, 6 B) do OBC, repassado pela antena: o ground_ui reconheceu azimuth",
+   "variante": null
+  },
+  {
+   "par": "ANTENA-SOLO",
+   "ok": true,
+   "msg": "USB: antena (ground_ttc) a 115200 × ponte do ground_ui a 115200",
    "variante": null
   },
   {
@@ -378,22 +455,22 @@
   {
    "nome": "Telemetria 'T'",
    "obc": 86,
-   "solo": 80
+   "solo": 86
   },
   {
    "nome": "Avião (registro)",
    "obc": 28,
-   "solo": 16
+   "solo": 28
   },
   {
    "nome": "Térmico 'H'",
    "obc": 33,
-   "solo": null
+   "solo": 33
   },
   {
    "nome": "Azimute 'Z'",
    "obc": 6,
-   "solo": null
+   "solo": 6
   }
  ],
  "uart_pld": [

@@ -81,7 +81,7 @@ figcaption { color: var(--fg-3); font-size: .85rem; }
 .toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 
 /* matriz */
-.matrix { display: grid; grid-template-columns: 110px repeat(5, minmax(84px, 1fr)); gap: 4px; min-width: 560px; }
+.matrix { display: grid; grid-template-columns: 110px repeat(6, minmax(84px, 1fr)); gap: 4px; min-width: 660px; }
 .matrix .lab { font: 600 .8rem var(--body); color: var(--fg-2); display: flex; align-items: center; }
 .matrix .top { justify-content: center; text-align: center; padding-bottom: 4px; }
 .cell { border-radius: 8px; min-height: 64px; padding: 8px; display: grid; align-content: center; justify-items: center; gap: 2px; font-size: .78rem; text-align: center; cursor: default; border: 1px solid transparent; }
@@ -141,7 +141,7 @@ ol.steps { margin: 0; padding-left: 1.2em; display: grid; gap: 8px; max-width: 7
     <div>
       <div class="eyebrow">POLISAT · Missão Hermes · Cubedesign 2026</div>
       <h1>Compatibilidade entre subsistemas</h1>
-      <p class="sub">OBC, ADCS, TT&amp;C, payload e estação de solo, testados par a par com o código real de cada repositório. Referência: OBC.</p>
+      <p class="sub">OBC, ADCS, TT&amp;C, payload, antena de solo e interface de solo, testados par a par com o código real de cada repositório. Referência: OBC.</p>
     </div>
     <div class="verdict" id="verdict"></div>
   </div>
@@ -212,9 +212,9 @@ ol.steps { margin: 0; padding-left: 1.2em; display: grid; gap: 8px; max-width: 7
 
 <section>
   <div class="head">
-    <div class="eyebrow">TT&amp;C ↔ estação de solo</div>
-    <h2>O solo ainda usa o formato antigo</h2>
-    <p class="lead">O firmware do TT&amp;C repassa os quadros do OBC sem mudar nada. O <code>ground_ui</code> espera tamanhos antigos e não conhece os quadros <code>H</code> e <code>Z</code>, então descarta tudo como ruído. O uplink (telecomandos) está certo.</p>
+    <div class="eyebrow">Antena de solo ↔ interface (ground_ui)</div>
+    <h2>O que a antena entrega × o que a interface decodifica</h2>
+    <p class="lead">O firmware do TT&amp;C repassa os quadros do OBC sem mudar nada. Os tamanhos abaixo vêm do código: o que o OBC monta e o que o decodificador do <code>ground_ui</code> espera. As verificações por par mostram se os quadros reais foram reconhecidos com os valores certos.</p>
   </div>
   <div class="panel"><figure>
     <h3>Tamanho dos quadros: o que o OBC manda × o que o solo espera</h3>
@@ -297,8 +297,8 @@ ol.steps { margin: 0; padding-left: 1.2em; display: grid; gap: 8px; max-width: 7
 
 <script>
 const D = __DATA__;
-const NOMES = { OBC: 'OBC', ADCS: 'ADCS', TTC: 'TT&C', PLD: 'Payload', SOLO: 'Solo' };
-const ORDEM = ['OBC', 'ADCS', 'TTC', 'PLD', 'SOLO'];
+const NOMES = { OBC: 'OBC', ADCS: 'ADCS', TTC: 'TT&C', PLD: 'Payload', ANTENA: 'Antena solo', SOLO: 'Interface solo' };
+const ORDEM = ['OBC', 'ADCS', 'TTC', 'PLD', 'ANTENA', 'SOLO'];
 const SVGNS = 'http://www.w3.org/2000/svg';
 const ICON = {
   ok: '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="var(--good)"/><path d="M4.5 8.2l2.3 2.3 4.7-4.8" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -347,9 +347,10 @@ function veredito() {
 }
 
 // ---------- diagrama
-const POS = { SOLO: [70, 90], TTC: [250, 90], OBC: [320, 240], ADCS: [545, 240], PLD: [320, 375] };
+const POS = { ANTENA: [70, 90], SOLO: [70, 375], TTC: [250, 90], OBC: [320, 240], ADCS: [545, 240], PLD: [320, 375] };
 const LIG = [
-  { k: 'SOLO-TTC', a: 'SOLO', b: 'TTC', rot: 'LoRa E32 · RDT' , par: 'TTC-SOLO' },
+  { k: 'TTC-ANTENA', a: 'ANTENA', b: 'TTC', rot: 'LoRa E32 · RDT' },
+  { k: 'ANTENA-SOLO', a: 'ANTENA', b: 'SOLO', rot: 'USB · 115200' },
   { k: 'OBC-TTC', a: 'TTC', b: 'OBC', rot: 'USART1 · 9600' },
   { k: 'OBC-ADCS', a: 'OBC', b: 'ADCS', rot: 'USART2 · 9600' },
   { k: 'OBC-PLD', a: 'OBC', b: 'PLD', rot: 'USART3 · 115200' },
@@ -376,7 +377,7 @@ function diagrama() {
     dica(g, () => listaDica(k, r[k]));
     s.append(g);
   }
-  const SUB = { OBC: 'STM32L476 · FreeRTOS', ADCS: 'Arduino Nano', TTC: 'ESP32 + E32 LoRa', PLD: 'Raspberry Pi · ADS-B', SOLO: 'ground_ui' };
+  const SUB = { OBC: 'STM32L476 · FreeRTOS', ADCS: 'Arduino Nano', TTC: 'ESP32 + E32 LoRa', PLD: 'Raspberry Pi · ADS-B', ANTENA: 'ESP32 · ground_ttc', SOLO: 'ground_ui (PC)' };
   for (const n of ORDEM) {
     const [x, y] = POS[n]; const st = estado(r[n]); const w = 124;
     const g = el('g', { tabindex: 0, role: 'img', 'aria-label': `${NOMES[n]}: testes próprios ${ROTULO[st]}` });

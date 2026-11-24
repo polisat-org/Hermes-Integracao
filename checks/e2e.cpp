@@ -126,7 +126,7 @@ static void testaTelemetria() {
   memcpy(&m, &q[1], sizeof m);
   CHECK(m.hora == 1 && m.minuto == 2 && m.segundo == 3 && m.dia == 4 && m.mes == 5 && m.ano == 6, "RTC");
   CHECK(perto(m.temperatura_bateria, 7.5f) && perto(m.temperatura_estrutura, 8.5f) && perto(m.umidade, 9.5f)
-        && perto(m.pressao, 10.5f) && m.deploy_antena == 11, "mecânica");
+        && perto(m.pressao, 10.5f) && m.deploy_antena == 1, "mecânica");
   CHECK(perto(m.tensao_13v8, 12.5f) && perto(m.tensao_5v, 13.5f) && perto(m.corrente_13v8, 14.5f)
         && perto(m.corrente_5v, 15.5f), "EPS barramentos");
   CHECK(perto(m.tensao_painel_solar_1, 16.5f) && perto(m.tensao_painel_solar_4, 19.5f), "painéis");

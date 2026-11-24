@@ -66,17 +66,18 @@ for kbps in (2.4, 4.8, 9.6):
     seg["ACK"] = total_frags * ACK_DELAY
     lora.append({"kbps": kbps, "seg": seg})
 
-solo = metricas.get("solo_tamanhos", ["?", "?"])
+solo = metricas.get("solo_tamanhos", ["?", "?"]) + ["?", "?"]
+num = lambda x: int(x) if x not in ("?", "", None) else None
 dados = {
     "gerado": datetime.now().astimezone().strftime("%d/%m/%Y %H:%M"),
     "versoes": versoes,
     "variantes": variantes,
     "checks": final,
     "quadros": [
-        {"nome": "Telemetria 'T'", "obc": T, "solo": int(solo[0]) if solo[0] != "?" else None},
-        {"nome": "Avião (registro)", "obc": 28, "solo": int(solo[1]) if solo[1] != "?" else None},
-        {"nome": "Térmico 'H'", "obc": H, "solo": None},
-        {"nome": "Azimute 'Z'", "obc": Z, "solo": None},
+        {"nome": "Telemetria 'T'", "obc": T, "solo": num(solo[0])},
+        {"nome": "Avião (registro)", "obc": 28, "solo": num(solo[1])},
+        {"nome": "Térmico 'H'", "obc": H, "solo": num(solo[2])},
+        {"nome": "Azimute 'Z'", "obc": Z, "solo": num(solo[3])},
     ],
     "uart_pld": [
         {"baud": 9600, "s": ocupa(BLOCO, 9600)},

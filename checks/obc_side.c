@@ -43,7 +43,7 @@ size_t obc_build_T(uint8_t *out)
     memset(&t, 0, sizeof t);
     t.hora = 1; t.minuto = 2; t.segundo = 3; t.dia = 4; t.mes = 5; t.ano = 6;
     t.temperatura_bateria = 7.5f; t.temperatura_estrutura = 8.5f; t.umidade = 9.5f; t.pressao = 10.5f;
-    t.deploy_antena = 11;
+    t.deploy_antena = 1;   /* o OBC só escreve 0 ou 1 */
     t.tensao_13v8 = 12.5f; t.tensao_5v = 13.5f; t.corrente_13v8 = 14.5f; t.corrente_5v = 15.5f;
     t.tensao_painel_solar_1 = 16.5f; t.tensao_painel_solar_2 = 17.5f;
     t.tensao_painel_solar_3 = 18.5f; t.tensao_painel_solar_4 = 19.5f;
