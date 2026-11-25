@@ -206,11 +206,12 @@ static void testaTelecomandos() {
 }
 
 int main(int argc, char **argv) {
-  if (argc < 2) { fprintf(stderr, "uso: e2e bloco.bin\n"); return 2; }
-  testaPayload(argv[1]);
-  testaTelemetria();
-  testaAdcs();
-  testaTelecomandos();
+  if (argc < 2) { fprintf(stderr, "uso: e2e bloco.bin [payload,telemetria,adcs,telecomandos]\n"); return 2; }
+  const char *so = argc > 2 ? argv[2] : "payload,telemetria,adcs,telecomandos";
+  if (strstr(so, "payload")) testaPayload(argv[1]);
+  if (strstr(so, "telemetria")) testaTelemetria();
+  if (strstr(so, "adcs")) testaAdcs();
+  if (strstr(so, "telecomandos")) testaTelecomandos();
   printf("\n%d verificações OK, %d falhas\n", oks, falhas);
   return falhas ? 1 : 0;
 }

@@ -169,7 +169,13 @@ int main(int argc, char **argv) {
   uint8_t sped = getenv("AIR_SPED") ? (uint8_t)strtol(getenv("AIR_SPED"), nullptr, 0) : 0x1A;
   srand(1234);
   std::map<char, std::vector<uint8_t>> Q;
-  for (char k : std::string("TPHZ")) Q[k] = le(dir + "/" + k + ".bin");
+  for (char k : std::string("TPHZ")) {
+    Q[k] = le(dir + "/" + k + ".bin");
+    if (Q[k].size() < 2 + (k == 'P' ? sizeof(Plane_t) : 0)) {
+      fprintf(stderr, "faltam os quadros do OBC em %s (%c.bin): gere com o e2e (FRAMES_DIR)\n", dir.c_str(), k);
+      return 2;
+    }
+  }
   // 'P' cheio: 20 aviões (o maior quadro do OBC, 562 B), repetindo o 1º avião real
   std::vector<uint8_t> P20 = {'P', 20};
   for (int i = 0; i < 20; i++) P20.insert(P20.end(), Q['P'].begin() + 2, Q['P'].begin() + 2 + sizeof(Plane_t));

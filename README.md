@@ -51,4 +51,23 @@ O script roda os testes de cada repositório e depois testes cruzados com o cód
 
 Para comparar também outra branch do ADCS: `ADCS_REF=origin/<branch> ./checks/run_all.sh`.
 
+### Por partes
+
+Passe uma ou mais partes; o resumo sai no terminal e o relatório não é regenerado:
+
+```bash
+./checks/run_all.sh adcs-obc            # um par
+./checks/run_all.sh pld-obc obc-ttc     # vários
+```
+
+| Parte | O que testa |
+|---|---|
+| `obc`, `pld`, `ttc` | testes próprios de cada repositório |
+| `uarts` | baud rates e UART do OBC usada por cada subsistema |
+| `pld-obc` | bloco real do PLD → receptor do OBC → quadros `P`/`H` → parser do TT&C |
+| `obc-ttc` | telemetria `T`, azimute `Z` e telecomandos entre OBC e TT&C |
+| `adcs-obc` | protocolo ADCS ↔ OBC (azimute, estado `SDBF!`, reset) |
+| `ttc-antena` | `cubesat_ttc.ino` × `ground_ttc.ino` pelo rádio E32 simulado |
+| `antena-solo` | quadros reais do OBC → `ground_ui` (ponte e parser) |
+
 Requisitos: `gcc`, `g++`, `python3`, `node`.
