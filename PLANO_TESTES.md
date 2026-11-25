@@ -14,16 +14,37 @@ o defeito está nos dois lados daquele par, não no resto.
 
 ### 0.1 Controlar o OBC pelo monitor serial
 
-Sim, dá. A variante **monitor** do firmware faz o PC fazer o papel do TT&C pela porta USB do ST-Link (a USART2):
+Há duas variantes de firmware que fazem o PC fazer o papel do TT&C, uma para cada placa:
+
+| Placa | Variante | Porta no PC | UARTs |
+|---|---|---|---|
+| **PCB do OBC** (sem ST-Link) | `--monitor-usb` | USB nativa do STM32 (PA11/PA12), porta COM virtual | iguais ao voo: TT&C USART1, ADCS USART2, PLD USART3 |
+| **Nucleo-L476RG** | `--monitor` | USB do ST-Link (USART2), 115200 | ADCS vai para a UART4 (A0/A1), porque a USART2 é o ST-Link |
 
 ```bash
 cd OBC/functionalCodes/bancadaStateMachine
-./stm32/build_flash.sh --monitor            # compila a main do OBC e grava no Nucleo
-./stm32/build_flash.sh --monitor --local    # idem, com o que está na sua pasta (alterações não enviadas)
+./stm32/build_flash.sh --monitor-usb --cubeprog    # PCB: grava pelo SWD com o STM32CubeProgrammer
+./stm32/build_flash.sh --monitor                   # Nucleo: grava pelo drive NOD_L476RG
+# acrescente --local para compilar o que está na sua pasta em vez da main do GitHub
 ```
 
-Abra a porta COM do ST-Link a **115200 8N1** em qualquer monitor serial (Arduino IDE, PuTTY, VS Code, `screen`) e
-digite **um caractere hexadecimal** por telecomando. Enter, CR e LF são ignorados, então tanto faz o "line ending".
+**Gravar a PCB.** Ela não tem ST-Link, então precisa de um no conector SWD (SWDIO = PA13, SWCLK = PA14, GND, 3V3 de
+referência e, se houver, NRST): um ST-Link avulso (V2/V3) ou o de um Nucleo, tirando os dois jumpers do **CN2** e
+ligando o **CN4** (1 VDD alvo, 2 SWCLK, 3 GND, 4 SWDIO, 5 NRST). O `--cubeprog` usa o `STM32_Programmer_CLI` (vem
+com o STM32CubeProgrammer); pela interface gráfica dele também dá, gravando `stm32/build/stateMachine.bin` em
+`0x08000000`.
+
+**Monitor na PCB.** Ligue o cabo na USB do OBC: o Windows mostra uma nova porta COM (a mesma do `board_obc`). Abra
+essa porta no monitor serial (o baud não importa numa porta virtual). No boot o OBC **espera até 15 s** o terminal
+abrir antes de imprimir, para não perder as primeiras linhas; depois disso segue sozinho. Se a porta for aberta mais
+tarde, as linhas do boot já passaram, mas a linha `tm` repete tudo a cada 10 s. Resetar a placa derruba a porta
+COM: feche e abra de novo no monitor (a Arduino IDE reabre sozinha).
+
+A variante USB usa o cristal de 32,768 kHz da placa (LSE) para acertar o clock da USB, como o `board_obc`. Se o
+cristal não partir, o OBC roda normalmente, mas sem porta COM.
+
+Nas duas variantes, digite **um caractere hexadecimal** por telecomando. Enter, CR e LF são ignorados, então tanto
+faz o "line ending".
 
 | Digite | Bits | Efeito no OBC |
 |---|---|---|
@@ -42,12 +63,12 @@ Regras do `handleTelecommand()` que aparecem nos testes:
   ignora os outros bits. Depois do deploy, o bit é ignorado;
 - durante o deploy, todos os comandos são ignorados (`rx ignored: deploy in progress`).
 
-O que muda na variante monitor em relação ao voo:
-- a USART2 só tem texto (nenhum quadro binário), com uma linha `tm ...` legível a cada telemetria;
+O que muda nas variantes monitor em relação ao voo:
+- o debug sai em texto, com uma linha `tm ...` legível a cada telemetria (no voo não há debug);
 - a telemetria sai a cada **10 s** (voo: 60 s);
-- o ADCS vai na **UART4** (A0/A1), porque no Nucleo a USART2 é o ST-Link. Na PCB o ADCS fica na USART2;
-- reset do Nano por fio em D7;
-- o ESP32 do TT&C pode continuar ligado na USART1: os comandos dos dois caminhos valem.
+- o ESP32 do TT&C pode continuar ligado na USART1: os comandos dos dois caminhos valem;
+- só no Nucleo: ADCS na UART4 (A0/A1) e reset do Nano por fio em D7. Na PCB não há fio de reset: o OBC reinicia o
+  Nano só pelo comando 5.
 
 Existe também a variante **bancada** (`./stm32/build_flash.sh` sem opção), com o painel web em
 `http://localhost:8780` (`node bridge/server.mjs`). Ela espelha os quadros binários na USART2 e mantém o payload
@@ -59,8 +80,8 @@ sempre ligado. Use a variante **monitor** para este plano.
 |---|---|---|
 | `main ready, mode=0 heap_livre=N` | boot | `N` > 0; se aparecer de novo sem você resetar, o OBC reiniciou |
 | `eps presentes=0x7F mux=1 mp1=1 ...` | boot | o que respondeu no I2C da EPS (ver P1) |
-| `monitor: digite o telecomando ...` | boot | a entrada pela USART2 está ativa |
-| `rx tc=0x0N` | cada comando | o byte chegou (pela USART1 ou USART2) |
+| `monitor: digite ...` / `monitor USB: digite ...` | boot | a entrada de comandos pelo PC está ativa |
+| `rx tc=0x0N` | cada comando | o comando chegou (do TT&C ou do PC) |
 | `rx accepted: mission ON` etc. | quando o estado muda | a máquina de estados reagiu |
 | `tm 00:01:20 bat1=3900mV/91% ... az=270.5` | a cada 10 s | a telemetria `T` que foi ao TT&C |
 | `adcs tx N`, `adcs est det= busca= falha=`, `adcs az=` | ADCS | comando enviado, estado (a cada 2 s), azimute (1/s) |
@@ -73,7 +94,25 @@ Campos da linha `tm`: `bat1/bat2` = tensão (mV) / carga (%) do MAX17048; `13v8`
 dos barramentos (INA3221); `chg1/chg2` = registradores STATUS/FAULT do MP2733 em hexa; `tbat` = sonda mais fria
 do TCS (ou o BME280 se o PLD não mandou nada há 15 s); `test` = BME280; `deploy` 0/1; `az` = último azimute.
 
-### 0.3 Pinos do Nucleo-L476RG (variante monitor)
+### 0.3 Pinos
+
+**PCB do OBC (`--monitor-usb`):** os mesmos sinais do voo. Os conectores estão no esquemático da placa; no MCU:
+
+| Função | MCU | Liga em |
+|---|---|---|
+| PC (monitor e debug) | PA11/PA12 (USB) | PC, porta COM virtual |
+| TT&C | PA9 TX, PA10 RX (USART1, 9600) | ESP32 do satélite GPIO25 (RX) / GPIO26 (TX), ou `wired_ground` GPIO16/GPIO17 |
+| ADCS | PA2 TX, PA3 RX (USART2, 9600) | Nano D12 (RX) / D11 (TX) |
+| PLD | PB10 TX, PB11 RX (USART3, 115200) | Pi pino 10 (RX) / pino 8 (TX) |
+| I2C1 | PB8 SCL, PB9 SDA | BME280, DS3231, MUX da EPS |
+| Gravação | PA13 SWDIO, PA14 SWCLK | ST-Link |
+
+Confira no esquemático se a PCB já tem conversão de nível entre o Nano (5 V) e o PA3. Os LEDs da placa (PB5 e os
+das UARTs em PC0, PA0, PC2) ficam apagados com o firmware integrado, que não configura esses pinos. O `board_obc`
+também deixa PC10–PC12 e PA15 em nível baixo; confirme no esquemático que nenhum deles habilita algo de que o teste
+dependa.
+
+**Nucleo-L476RG (`--monitor`):**
 
 | Função | Pino Nucleo | MCU | Liga em |
 |---|---|---|---|
@@ -106,7 +145,7 @@ Baud: TT&C 9600, ADCS 9600, PLD 115200.
 
 ### 0.5 Material
 
-Nucleo-L476RG com cabo USB; 2 ESP32 DevKit com E32-433T20D e antenas; Arduino Nano do ADCS (com MPU, LDRs e
+PCB do OBC com cabo USB e um ST-Link para gravar (ou o Nucleo-L476RG com cabo USB); 2 ESP32 DevKit com E32-433T20D e antenas; Arduino Nano do ADCS (com MPU, LDRs e
 ESCON se for testar o controle de verdade); Raspberry Pi com o `hermes-simples`, SDR e antena; placa da EPS com
 baterias e fonte; BME280 e DS3231; multímetro; fonte de bancada com leitura de corrente; jumpers; resistores
 para o divisor; PC com Node, monitor serial e `arm-none-eabi-gcc`.
@@ -123,11 +162,11 @@ tem "salvar em arquivo"; no PuTTY, *Session → Logging*). Modelo no fim deste a
 
 Só para ter uma referência antes de ligar os pares.
 
-### S-OBC: Nucleo sozinho, variante monitor
+### S-OBC: OBC sozinho, variante monitor
 
 | ID | Passo | Esperado |
 |---|---|---|
-| S-OBC-01 | Gravar com `--monitor`, abrir o monitor, apertar RESET | `main ready`, `eps presentes=0x00 ...` (sem EPS), `monitor: digite ...`, `adcs boot do OBC: tx 2 e 4` |
+| S-OBC-01 | Gravar a variante monitor, resetar e abrir o monitor (na PCB, em até 15 s) | `main ready`, `monitor ...: digite ...`, `eps presentes=0x.. ...` (`0x00` se não houver nada da EPS no I2C) |
 | S-OBC-02 | Esperar 10 s | linha `tm` a cada 10 s; hora andando se o DS3231 estiver ligado; `test` plausível com o BME280 |
 | S-OBC-03 | Digitar `1`, depois `0` | `rx tc=0x01`, `rx accepted: mission ON`, `pld ligar ...`; depois `mission OFF`, `pld desligar` |
 | S-OBC-04 | Digitar `3` (Mission + Deploy) | só `rx accepted: deploy`, `deploy task ran`, `deploy done`; a próxima `tm` tem `deploy=1`. Missão **não** liga |
@@ -208,7 +247,7 @@ shunt.
 **Objetivo:** comandos 1–5, estado `SDBF!` a cada 2 s, azimute `ddd.d`, recuperação quando o ADCS para de
 responder.
 
-**Ligação:** A0 → D12, A1 ← D11 (com divisor), D7 → RST, GND comum. Abra também o monitor da USB do Nano
+**Ligação:** Nucleo: A0 → D12, A1 ← D11 (com divisor), D7 → RST. PCB: PA2 → D12, PA3 ← D11. GND comum. Abra também o monitor da USB do Nano
 (outra janela, 115200) para ver o lado dele.
 
 | ID | Passo | Esperado no OBC | Esperado no Nano |
@@ -220,7 +259,7 @@ responder.
 | P2-05 | Mudar a luz de lado | `az` acompanha | |
 | P2-06 | `0` | `pointing STOP`, `adcs tx 4`, as linhas `az` param | `# busca de azimute PARADA` |
 | P2-07 | `c` | só detumbling (`det=1 busca=0`) | |
-| P2-08 | Soltar o fio A1 (Nano → OBC) | depois de 5 s, `adcs sem resposta ... (falha 1/5)`; com 5 falhas, `adcs reinicia #1 ...` (comando 5 + pulso no D7); no máximo 1 reinício por minuto | o Nano reinicia |
+| P2-08 | Soltar o fio Nano → OBC (A1 no Nucleo, PA3 na PCB) | depois de 5 s, `adcs sem resposta ... (falha 1/5)`; com 5 falhas, `adcs reinicia #1 ...` (comando 5, mais o pulso no D7 no Nucleo); no máximo 1 reinício por minuto | o Nano reinicia |
 | P2-09 | Recolocar o fio | `adcs ok de novo`, `adcs pos-reinicio: reenvia det=.. busca=..` com o último estado pedido | volta ao estado pedido |
 | P2-10 | Com `8` ativo, apertar o RESET do Nano | o OBC percebe a divergência (`adcs divergente ...`) e reenvia o comando 3 | busca ativa de novo |
 | P2-11 | 10 min em `8` | nenhuma falha; nenhum azimute fora de `000.0`–`359.9` | |
@@ -233,7 +272,7 @@ Isso é o esperado, não é falha do protocolo.
 **Objetivo:** comando LIGAR/DESLIGAR pela UART, blocos de 4112 B a cada 5 s, aviões e trailer térmico até o
 quadro do TT&C.
 
-**Ligação:** D6 (PB10) → pino 10 do Pi, PB11 ← pino 8, GND. Pi com fonte própria; SDR e antena no Pi.
+**Ligação:** PB10 (D6 no Nucleo) → pino 10 do Pi, PB11 ← pino 8, GND. Pi com fonte própria; SDR e antena no Pi.
 
 | ID | Passo | Esperado |
 |---|---|---|
@@ -253,8 +292,8 @@ quadro do TT&C.
 **Objetivo:** ver os quadros reais do OBC (`T`, `P`, `H`, `Z`) na interface de solo antes de pôr o rádio no meio.
 O `wired_ground.ino` (TTC-Hermes) é uma antena de solo por cabo: fala com o PC igual ao `ground_ttc`.
 
-**Ligação:** D8 (PA9) → ESP32 **GPIO16**, D2 (PA10) ← ESP32 **GPIO17**, GND. ESP32 na USB do PC (a interface usa
-essa porta; o monitor do OBC continua na porta do ST-Link).
+**Ligação:** PA9 (D8 no Nucleo) → ESP32 **GPIO16**, PA10 (D2) ← ESP32 **GPIO17**, GND. ESP32 na USB do PC (a
+interface usa essa porta; o monitor do OBC continua na porta dele).
 
 | ID | Passo | Esperado |
 |---|---|---|
@@ -289,7 +328,7 @@ canal 0x17, 2,4 kbps). Um módulo reconfigurado por outro programa para o enlace
 
 ### P6. OBC ↔ TT&C do satélite ↔ antena de solo ↔ interface
 
-**Ligação:** como P5, e D8 → **GPIO25** e D2 ← **GPIO26** do ESP32 do satélite, GND comum.
+**Ligação:** como P5, e PA9 (D8) → **GPIO25** e PA10 (D2) ← **GPIO26** do ESP32 do satélite, GND comum.
 
 | ID | Passo | Esperado |
 |---|---|---|
@@ -316,9 +355,8 @@ Todos ligados: OBC (monitor), EPS, ADCS, PLD, TT&C satélite, antena de solo, in
 | C-05 | `0` | tudo para; só a telemetria continua |
 | C-06 | 1 h em `9` | nenhum `main ready` novo, nenhum `usart1 error`, nenhum `adcs reinicia`, nenhum `pld sem dados`; bateria e corrente coerentes com a carga |
 
-Depois de C-06, na **PCB do OBC** (não no Nucleo, onde a USART2 é o ST-Link), gravar a variante de voo
-(`./stm32/build_flash.sh --original`, ADCS na USART2) e repetir C-01 a C-05 pela interface, já que nessa
-variante não há monitor nem debug.
+Depois de C-06, gravar na PCB a variante de voo (`./stm32/build_flash.sh --original --cubeprog`) e repetir C-01 a
+C-05 pela interface de solo, já que nessa variante não há monitor nem debug.
 
 ---
 
@@ -328,6 +366,8 @@ variante não há monitor nem debug.
 |---|---|
 | Nada chega de um subsistema | GND comum; TX↔RX invertidos; baud (TT&C/ADCS 9600, PLD 115200) |
 | `rx tc` não aparece ao digitar | porta COM errada; firmware não é a variante monitor (falta `monitor: digite` no boot); outro programa com a porta aberta |
+| PCB: nenhuma porta COM nova ao ligar a USB | firmware não é o `--monitor-usb`; cabo só de carga; cristal de 32,768 kHz não partiu |
+| PCB: porta aparece mas nada é impresso | terminal aberto depois do boot: espere a próxima linha `tm` (10 s) ou resete e abra em até 15 s |
 | `eps presentes=0x00` | MUX sem alimentação, pull-up faltando, SDA/SCL trocados |
 | Só um lado da EPS aparece | canal do MUX: bateria 1 = canal 0, bateria 2 = canal 1, INA 0x40 = canal 2, INA 0x41 = canal 3 |
 | `adcs sem resposta` com tudo ligado | divisor no D11 → A1; Nano reiniciando (alimentação fraca quando o motor liga) |
