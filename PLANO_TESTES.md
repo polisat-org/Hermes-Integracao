@@ -74,7 +74,31 @@ Existe também a variante **bancada** (`./stm32/build_flash.sh` sem opção), co
 `http://localhost:8780` (`node bridge/server.mjs`). Ela espelha os quadros binários na USART2 e mantém o payload
 sempre ligado. Use a variante **monitor** para este plano.
 
-### 0.2 O que o OBC imprime
+### 0.2 Rodar o teste de um par automaticamente
+
+`bancada/testa_par.mjs` faz os passos da seção 2 sozinho: manda os telecomandos pelo monitor do OBC, confere o que ele
+imprime e só para quando precisa de você (soltar um fio, mexer na luz, ler o multímetro). Precisa só do Node.
+
+```bash
+node bancada/testa_par.mjs --listar                          # mostra as portas
+node bancada/testa_par.mjs adcs --obc COM7                   # WSL: nomes do Windows
+node bancada/testa_par.mjs adcs --obc /dev/ttyACM0           # Linux nativo
+node bancada/testa_par.mjs ttc  --obc COM7 --solo COM8       # TT&C: também a USB da antena de solo
+node bancada/testa_par.mjs pld --sim                         # ensaio do próprio script, sem hardware
+```
+
+Pares: `eps`, `adcs`, `pld`, `ttc`. O ambiente é detectado sozinho:
+- **WSL:** o WSL não enxerga portas COM, então o script abre cada `COMx` por uma ponte PowerShell (`bancada/relay.ps1`);
+- **Linux nativo:** abre `/dev/ttyACM*` / `/dev/ttyUSB*` direto. Sem permissão: `sudo usermod -aG dialout $USER` e entre
+  de novo na sessão. A antena de solo (ESP32) pode reiniciar ao abrir a porta no Linux; ela volta em ~1 s.
+
+Se a porta do OBC cair (reset da USB), o script reabre sozinho. No fim imprime APROVADO/REPROVADO, com uma dica em
+cada falha, e grava o log completo em `bancada/logs/`.
+
+Gravação do OBC no Linux: `./stm32/build_flash.sh --monitor-usb --stflash` (`sudo apt install stlink-tools`) ou
+`--cubeprog` (STM32CubeProgrammer para Linux); sem opção, copia para o drive `NOD_L476RG` montado do Nucleo.
+
+### 0.3 O que o OBC imprime
 
 | Linha | Quando | O que conferir |
 |---|---|---|
@@ -94,7 +118,7 @@ Campos da linha `tm`: `bat1/bat2` = tensão (mV) / carga (%) do MAX17048; `13v8`
 dos barramentos (INA3221); `chg1/chg2` = registradores STATUS/FAULT do MP2733 em hexa; `tbat` = sonda mais fria
 do TCS (ou o BME280 se o PLD não mandou nada há 15 s); `test` = BME280; `deploy` 0/1; `az` = último azimute.
 
-### 0.3 Pinos
+### 0.4 Pinos
 
 **PCB do OBC (`--monitor-usb`):** os mesmos sinais do voo. Os conectores estão no esquemático da placa; no MCU:
 
@@ -120,7 +144,7 @@ dependa.
 | TT&C TX | **D8** | PA9 (USART1) | ESP32 do satélite **GPIO25**, ou `wired_ground` **GPIO16** |
 | TT&C RX | **D2** | PA10 (USART1) | ESP32 do satélite **GPIO26**, ou `wired_ground` **GPIO17** |
 | ADCS TX | **A0** | PA0 (UART4) | Nano **D12** |
-| ADCS RX | **A1** | PA1 (UART4) | Nano **D11**, **com divisor** (ver 0.4) |
+| ADCS RX | **A1** | PA1 (UART4) | Nano **D11**, **com divisor** (ver 0.5) |
 | ADCS reset | **D7** | PA8 (dreno aberto) | Nano **RST** |
 | PLD TX | **D6** | PB10 (USART3) | Pi **pino 10** (GPIO15/RX) |
 | PLD RX | CN10 pino 18 | PB11 (USART3) | Pi **pino 8** (GPIO14/TX) |
@@ -129,7 +153,7 @@ dependa.
 
 Baud: TT&C 9600, ADCS 9600, PLD 115200.
 
-### 0.4 Regras de ligação
+### 0.5 Regras de ligação
 
 - **GND comum** entre todas as placas, sempre. É a causa nº 1 de "não chega nada".
 - **TX de um lado no RX do outro.**
@@ -143,14 +167,14 @@ Baud: TT&C 9600, ADCS 9600, PLD 115200.
 - **Roda de reação:** detumbling liga o motor. Para testes só de protocolo, deixe a alimentação do ESCON desligada
   ou a roda presa com segurança.
 
-### 0.5 Material
+### 0.6 Material
 
 PCB do OBC com cabo USB e um ST-Link para gravar (ou o Nucleo-L476RG com cabo USB); 2 ESP32 DevKit com E32-433T20D e antenas; Arduino Nano do ADCS (com MPU, LDRs e
 ESCON se for testar o controle de verdade); Raspberry Pi com o `hermes-simples`, SDR e antena; placa da EPS com
 baterias e fonte; BME280 e DS3231; multímetro; fonte de bancada com leitura de corrente; jumpers; resistores
 para o divisor; PC com Node, monitor serial e `arm-none-eabi-gcc`.
 
-### 0.6 Registro
+### 0.7 Registro
 
 Para cada teste, anote: **ID** (ex. `P2-04`), data, commits gravados (OBC, ADCS, TTC, PLD), resultado
 (OK / FALHA / N.A.) e o que foi observado. Salve o log do monitor serial de cada sessão (a maioria dos monitores

@@ -3,19 +3,25 @@
 // (--monitor-usb na PCB, --monitor no Nucleo). O script manda os telecomandos pelo monitor, confere o que o OBC
 // imprime e só para quando precisa de você (soltar um fio, ler o multímetro). Passos e critérios: PLANO_TESTES.md.
 //
-//   node bancada/testa_par.mjs --listar                        # portas COM do Windows
-//   node bancada/testa_par.mjs adcs --obc COM7                 # OBC + ADCS
+//   node bancada/testa_par.mjs --listar                        # portas seriais (COMx no WSL, /dev/tty* no Linux)
+//   node bancada/testa_par.mjs adcs --obc COM7                 # OBC + ADCS          (WSL)
+//   node bancada/testa_par.mjs adcs --obc /dev/ttyACM0         # o mesmo              (Linux nativo)
 //   node bancada/testa_par.mjs pld  --obc COM7                 # OBC + PLD (Raspberry Pi)
 //   node bancada/testa_par.mjs eps  --obc COM7                 # OBC + EPS (I2C)
 //   node bancada/testa_par.mjs ttc  --obc COM7 --solo COM8     # OBC + TT&C (satélite + antena de solo, ou wired_ground)
 //   node bancada/testa_par.mjs adcs --sim                      # ensaio sem hardware (OBC e subsistemas simulados)
 //
-// Roda no WSL: abre as portas COM por uma ponte PowerShell (bancada/relay.ps1). Log em bancada/logs/.
+// Ambiente detectado sozinho (só precisa do Node, sem npm install):
+//   - WSL: COMx abre por uma ponte PowerShell (bancada/relay.ps1), porque o WSL não enxerga portas COM;
+//   - Linux nativo: /dev/ttyACM*, /dev/ttyUSB* abrem direto (stty + leitura não bloqueante). No WSL com a USB
+//     repassada pelo usbipd, /dev/tty* também funciona direto.
+// Log em bancada/logs/.
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import readline from 'node:readline';
+import tty from 'node:tty';
 import { fileURLToPath } from 'node:url';
 import { StreamParser, encodeCommand } from '../TTC-Hermes/ground_ui/bridge/protocol.mjs';
 
@@ -23,16 +29,49 @@ const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
 const opt = (k, d = null) => { const i = argv.indexOf(`--${k}`); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : d; };
 const flag = (k) => argv.includes(`--${k}`);
-const PAR = argv.find((a) => !a.startsWith('--') && !/^COM\d+$/i.test(a) && a !== opt('obc') && a !== opt('solo'));
+const PAR = argv.find((a) => !a.startsWith('--') && ![opt('obc'), opt('solo'), opt('ambiente')].includes(a));
 const SIM = flag('sim');
-const ESCALA = SIM ? 0.05 : 1;   // no ensaio simulado tudo corre 20x mais rápido
+const ESCALA = Number(process.env.BANCADA_ESCALA) || (SIM ? 0.05 : 1);   // no ensaio simulado tudo corre 20x mais rápido
 const ms = (x) => Math.max(1, Math.round(x * ESCALA));
 const dorme = (x) => new Promise((r) => setTimeout(r, ms(x)));
+
+// ----------------------------------------------------------------------------------------------- ambiente
+function detectaAmbiente() {
+  if (opt('ambiente')) return opt('ambiente');
+  if (process.platform !== 'linux') return process.platform;
+  if (process.env.WSL_DISTRO_NAME || process.env.WSL_INTEROP) return 'wsl';
+  try { if (/microsoft/i.test(fs.readFileSync('/proc/version', 'utf8'))) return 'wsl'; } catch {}
+  return 'linux';
+}
+const AMBIENTE = detectaAmbiente();
+const ehCom = (p) => /^COM\d+$/i.test(p ?? '');
+const devPath = (p) => (p && !ehCom(p) && !p.startsWith('/') ? `/dev/${p}` : p);   // "ttyACM0" -> "/dev/ttyACM0"
+
+/** Confere a porta pedida contra o ambiente; devolve uma mensagem de erro ou null. */
+function confereNome(p, papel) {
+  if (ehCom(p) && AMBIENTE !== 'wsl') return `--${papel} ${p}: nomes COMx só existem no Windows/WSL. No Linux use /dev/ttyACM0, /dev/ttyUSB0... (--listar)`;
+  if (!ehCom(p) && AMBIENTE === 'wsl' && !fs.existsSync(devPath(p))) return `--${papel} ${p}: no WSL use o nome do Windows (COM7), ou repasse a USB com o usbipd (--listar)`;
+  return null;
+}
 
 // ----------------------------------------------------------------------------------------------- portas COM
 function winPath(p) { return execFileSync('wslpath', ['-w', p]).toString().trim(); }
 
+function listarLinux() {
+  const porId = '/dev/serial/by-id';
+  const nomes = fs.existsSync(porId) ? fs.readdirSync(porId) : [];
+  if (nomes.length) for (const n of nomes) console.log(`${fs.realpathSync(path.join(porId, n)).padEnd(14)} ${n}`);
+  else {
+    const devs = fs.readdirSync('/dev').filter((d) => /^tty(ACM|USB)\d+$/.test(d));
+    console.log(devs.length ? devs.map((d) => `/dev/${d}`).join('\n') : 'nenhuma /dev/ttyACM* ou /dev/ttyUSB*');
+  }
+  console.log('\nOBC na PCB: "STMicroelectronics..Virtual_ComPort" (ttyACM); Nucleo: "STMicroelectronics_STM32_STLink" (ttyACM);');
+  console.log('ESP32: "Silicon_Labs_CP210x" ou "1a86_USB_Serial" (ttyUSB). Sem permissão: sudo usermod -aG dialout $USER e entre de novo.');
+}
+
 function listar() {
+  console.log(`ambiente: ${AMBIENTE}\n`);
+  if (AMBIENTE !== 'wsl') return listarLinux();
   const ps = `Get-CimInstance Win32_PnPEntity | Where-Object { $_.Name -match '\\(COM\\d+\\)' } | ForEach-Object { $_.Name }`;
   try {
     const out = execFileSync('powershell.exe', ['-NoProfile', '-Command', ps]).toString().trim();
@@ -40,6 +79,51 @@ function listar() {
     console.log('\nOBC na PCB: "Dispositivo Serial USB" / "STMicroelectronics Virtual COM Port"; Nucleo: "STMicroelectronics STLink Virtual COM Port";');
     console.log('ESP32: "Silicon Labs CP210x" ou "USB-SERIAL CH340".');
   } catch (e) { console.log('não consegui listar pelo PowerShell:', e.message); }
+  if (fs.readdirSync('/dev').some((d) => /^tty(ACM|USB)\d+$/.test(d))) { console.log('\nrepassadas pelo usbipd (abrem direto):'); listarLinux(); }
+}
+
+/** Porta serial do Linux (ou do WSL com usbipd): stty em modo cru e leitura não bloqueante pelo tty do Node.
+ *  Se o dispositivo sumir (reset da USB do OBC), reabre sozinho a cada 1 s. Abrir já liga o DTR. */
+class PortaLinux {
+  constructor({ dev, baud, nome }) {
+    Object.assign(this, { dev: devPath(dev), baud, nome });
+    this.fd = null; this.fechando = false; this.aoReceber = () => {}; this.avisou = false;
+  }
+  async abre() {
+    if (!fs.existsSync(this.dev)) throw new Error(`${this.dev} não existe (use --listar)`);
+    try { fs.accessSync(this.dev, fs.constants.R_OK | fs.constants.W_OK); }
+    catch { throw new Error(`sem permissão em ${this.dev}: sudo usermod -aG dialout $USER e entre de novo na sessão`); }
+    this.conecta();
+    for (let i = 0; i < 50 && this.fd === null; i++) await new Promise((r) => setTimeout(r, 100));
+    if (this.fd === null) throw new Error(`${this.dev} não abriu (outro programa usando?)`);
+  }
+  conecta() {
+    if (this.fechando) return;
+    try {
+      execFileSync('stty', ['-F', this.dev, String(this.baud), 'raw', '-echo', 'cs8', '-cstopb', '-parenb', '-crtscts', '-ixon', '-ixoff', 'clocal', 'cread'], { stdio: 'ignore' });
+      const fd = fs.openSync(this.dev, fs.constants.O_RDWR | fs.constants.O_NOCTTY | fs.constants.O_NONBLOCK);
+      const rs = new tty.ReadStream(fd);
+      rs.on('data', (d) => this.aoReceber(d));
+      const caiu = () => {
+        if (this.fd !== fd || this.fechando) return;
+        this.fd = null; try { rs.destroy(); } catch {}
+        registra(`# ${this.dev} caiu; reabrindo`);
+        setTimeout(() => this.conecta(), 1000);
+      };
+      rs.on('error', caiu); rs.on('end', caiu); rs.on('close', caiu);
+      this.fd = fd; this.rs = rs;
+      registra(`# ${this.dev} aberta a ${this.baud}`);
+    } catch { setTimeout(() => this.conecta(), 1000); }   // ainda não voltou (USB enumerando)
+  }
+  escreve(b) {
+    if (this.fd === null) { if (!this.avisou) registra(`# ${this.dev} fechada: comando descartado`); this.avisou = true; return false; }
+    try { fs.writeSync(this.fd, Buffer.from(b)); this.avisou = false; return true; } catch { return false; }
+  }
+  fecha() { this.fechando = true; try { this.rs?.destroy(); } catch {} }
+}
+
+function abrePorta({ com, baud, dtr, tcp, nome }) {
+  return ehCom(com) ? new Porta({ com, baud, dtr, tcp, nome }) : new PortaLinux({ dev: com, baud, nome });
 }
 
 /** Porta COM do Windows vista do WSL: servidor TCP local + relay.ps1, reaberto sozinho quando a porta some. */
@@ -373,12 +457,14 @@ const PARES = {
 async function main() {
   if (flag('listar')) { listar(); process.exit(0); }
   if (!PAR || !PARES[PAR]) {
-    console.log('uso: node bancada/testa_par.mjs <adcs|pld|eps|ttc> --obc COMx [--solo COMy] [--sim] [--verboso]');
+    console.log('uso: node bancada/testa_par.mjs <adcs|pld|eps|ttc> --obc <porta> [--solo <porta>] [--sim] [--verboso]');
+    console.log('     <porta> = COM7 no WSL, /dev/ttyACM0 no Linux');
     console.log('     node bancada/testa_par.mjs --listar');
     process.exit(2);
   }
-  if (!SIM && !opt('obc')) { console.log('falta --obc COMx (use --listar)'); process.exit(2); }
-  if (!SIM && PAR === 'ttc' && !opt('solo')) { console.log('o par ttc precisa de --solo COMy (ESP32 da antena de solo ou wired_ground)'); process.exit(2); }
+  if (!SIM && !opt('obc')) { console.log('falta --obc <porta> (use --listar)'); process.exit(2); }
+  if (!SIM && PAR === 'ttc' && !opt('solo')) { console.log('o par ttc precisa de --solo <porta> (ESP32 da antena de solo ou wired_ground)'); process.exit(2); }
+  for (const papel of ['obc', 'solo']) { const e = !SIM && opt(papel) && confereNome(opt(papel), papel); if (e) { console.log(e); process.exit(2); } }
 
   let pObc, pSolo;
   if (SIM) {
@@ -386,11 +472,11 @@ async function main() {
     sim = new Simulacao(PAR, ESCALA);
     pObc = sim.portaObc; pSolo = sim.portaSolo;
   } else {
-    pObc = new Porta({ com: opt('obc'), baud: 115200, dtr: true, tcp: 8790, nome: 'OBC' });
-    if (PAR === 'ttc') pSolo = new Porta({ com: opt('solo'), baud: 115200, dtr: false, tcp: 8791, nome: 'solo' });
+    pObc = abrePorta({ com: opt('obc'), baud: 115200, dtr: true, tcp: 8790, nome: 'OBC' });
+    if (PAR === 'ttc') pSolo = abrePorta({ com: opt('solo'), baud: 115200, dtr: false, tcp: 8791, nome: 'solo' });
   }
   const obc = new Obc(pObc), solo = pSolo ? new Solo(pSolo) : null;
-  console.log(`Par OBC + ${PAR.toUpperCase()}${SIM ? ' (simulado)' : ''} | log: ${LOG}`);
+  console.log(`Par OBC + ${PAR.toUpperCase()}${SIM ? ' (simulado)' : ''} | ambiente: ${AMBIENTE} | log: ${LOG}`);
   try {
     await pObc.abre(); if (pSolo) await pSolo.abre();
     if (await conexao(obc)) await PARES[PAR]({ obc, solo });
