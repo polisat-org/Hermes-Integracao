@@ -51,6 +51,8 @@ O script roda os testes de cada repositório e depois testes cruzados com o cód
 
 Para comparar também outra branch do ADCS: `ADCS_REF=origin/<branch> ./checks/run_all.sh`.
 
+Testes em hardware, par a par, com o OBC controlado pelo monitor serial: [`PLANO_TESTES.md`](PLANO_TESTES.md).
+
 ### Por partes
 
 Passe uma ou mais partes; o resumo sai no terminal e o relatório não é regenerado:
