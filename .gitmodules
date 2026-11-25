@@ -1,16 +1,16 @@
 [submodule "OBC"]
 	path = OBC
-	url = git@github.com:polisat-org/OBC.git
+	url = https://github.com/polisat-org/OBC.git
 	branch = main
 [submodule "ADCS"]
 	path = ADCS
-	url = git@github.com:polisat-org/ADCS.git
+	url = https://github.com/polisat-org/ADCS.git
 	branch = main
 [submodule "TTC-Hermes"]
 	path = TTC-Hermes
-	url = git@github.com:polisat-org/TTC-Hermes.git
+	url = https://github.com/polisat-org/TTC-Hermes.git
 	branch = main
 [submodule "PLD-Thermal-Hermes"]
 	path = PLD-Thermal-Hermes
-	url = git@github.com:polisat-org/PLD-Thermal-Hermes.git
+	url = https://github.com/polisat-org/PLD-Thermal-Hermes.git
 	branch = main
