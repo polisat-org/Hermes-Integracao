@@ -31,11 +31,12 @@ static bool periodico = true;
 
 // {registrador, valor}: MP2733_Init() do OBC com as mudanças do cabeçalho
 static const uint8_t MP_CFG[][2] PROGMEM = {
-  { 0x00, 0x52 }, { 0x01, 0x00 }, { 0x02, 0xC9 }, { 0x03, 0x10 }, { 0x04, 0x5B }, { 0x05, 0x91 }, { 0x06, 0x22 },
+  { 0x00, 0x52 }, { 0x01, 0x00 }, { 0x02, 0xC9 }, { 0x03, 0x10 }, { 0x04, 0x5D }, { 0x05, 0x91 }, { 0x06, 0x22 },
   { 0x07, 0xA0 }, { 0x08, 0x95 }, { 0x0A, 0x58 }, { 0x0B, 0xC0 }, { 0x15, 0xE0 }, { 0x16, 0xEE } };
 static const uint8_t N_CFG = sizeof(MP_CFG) / 2;
 // {registrador, máscara, valor} reaplicados no keepalive
-static const uint8_t MP_LIM[][3] = { { 0x00, 0x7F, 0x52 }, { 0x05, 0x7F, 0x11 }, { 0x01, 0x7F, 0x00 } };
+// REG04h bits 3-1 = VSYS_MIN: 110 = 3,675 V -> sistema regulado em 3,675 + VTRACK 0,15 = ~3,82 V (volta a 3,6 V num POR)
+static const uint8_t MP_LIM[][3] = { { 0x00, 0x7F, 0x52 }, { 0x05, 0x7F, 0x11 }, { 0x01, 0x7F, 0x00 }, { 0x04, 0x0E, 0x0C } };
 
 // ---------------- saída ----------------
 static char linha[200];
@@ -82,7 +83,7 @@ static void iniciaI2C() {
 
 // ---------------- MP2733 ----------------
 static void mpLimites(bool avisa) {
-  for (uint8_t i = 0; i < 3; i++) {
+  for (uint8_t i = 0; i < sizeof(MP_LIM) / sizeof(MP_LIM[0]); i++) {
     uint8_t v;
     if (!le(MP_LIM[i][0], v)) continue;
     uint8_t novo = (v & ~MP_LIM[i][1]) | (MP_LIM[i][2] & MP_LIM[i][1]);
@@ -110,13 +111,15 @@ static bool mpSetup(uint8_t b) {
     if (r == 0x15) continue;  // bit 7 só leitura
     if (!le(r, v) || v != c) { erros++; pf(F("  bat%d: REG%02Xh gravei 0x%02X, li 0x%02X\n"), b + 1, r, c, v); }
   }
-  pf(F("  MP2733 bat%d configurado%S: IIN_LIM 1 A, VIN_MIN 3,7 V, ICC 1 A, VBATT_REG 4,2 V\n"), b + 1,
+  pf(F("  MP2733 bat%d configurado%S: IIN_LIM 1 A, VIN_MIN 3,7 V, ICC 1 A, VBATT_REG 4,2 V, VSYS_MIN 3,675 V\n"), b + 1,
      erros ? PSTR(" COM DIFERENCAS") : PSTR(""));
   return ok;
 }
 
 // ---------------- MAX17048 / INA3221 ----------------
-static bool maxSetup() { uint16_t v; if (!existe(MAX_ADDR)) return false; delay(10); return le16(MAX_ADDR, 0x08, v); }
+// HIBRT (0x0A) = 0: hibernação desligada. Em hibernação o MAX17048 só mede a cada ~45 s (com corrente baixa
+// ele entra sozinho); ativo, mede VCELL a cada 250 ms e atualiza SOC/CRATE a cada ~1 s. Gasta alguns uA a mais.
+static bool maxSetup() { uint16_t v; if (!existe(MAX_ADDR)) return false; delay(10); escreve16(MAX_ADDR, 0x0A, 0x0000); return le16(MAX_ADDR, 0x08, v); }
 
 static bool inaSetup(uint8_t a) {
   if (!existe(a)) return false;
@@ -335,6 +338,39 @@ static void medida() {
   pf(F("\n"));
 }
 
+// Comando 'r': lê tudo direto, sem depender da detecção do boot (diagnóstico dos INAs que aparecem na
+// varredura mas falham no setup). INA3221: shunt 40 uV/LSB, barramento 8 mV/LSB, ID do fabricante 0x5449.
+static void leTudo() {
+  pf(F("\n== Leitura direta (comando r) ==\n"));
+  for (uint8_t b = 0; b < 2; b++) {
+    pf(F("-- canal %d: MAX17048 0x36\n"), b);
+    uint16_t vc, soc, cr, ver;
+    if (muxCanal(b) && le16(MAX_ADDR, 0x02, vc) && le16(MAX_ADDR, 0x04, soc) && le16(MAX_ADDR, 0x16, cr) && le16(MAX_ADDR, 0x08, ver)) {
+      pf(F("   VCELL=%u mV  SOC="), (uint16_t)((uint32_t)vc * 78125UL / 1000000UL)); pfl(soc / 256.0f, 1);
+      pf(F(" %%  CRATE=")); pfl((int16_t)cr * 0.208f, 2); pf(F(" %%/h  VERSION=0x%04X\n"), ver);
+    } else pf(F("   sem resposta\n"));
+  }
+  medida();
+  const uint8_t ch[2] = { CH_INA1, CH_INA2 }, ad[2] = { INA1_ADDR, INA2_ADDR };
+  for (uint8_t k = 0; k < 2; k++) {
+    pf(F("-- canal %d: INA3221 0x%02X\n"), ch[k], ad[k]);
+    if (!muxCanal(ch[k]) || !existe(ad[k])) { pf(F("   nao responde no I2C\n")); continue; }
+    uint16_t cfg = 0, man = 0, die = 0;
+    bool okc = le16(ad[k], 0x00, cfg), okm = le16(ad[k], 0xFE, man), okd = le16(ad[k], 0xFF, die);
+    pf(F("   CONFIG=0x%04X%S  MANUF_ID=0x%04X%S  DIE_ID=0x%04X%S\n"), cfg, okc ? PSTR("") : PSTR("(falha)"),
+       man, okm ? (man == 0x5449 ? PSTR(" (TI ok)") : PSTR(" (esperado 0x5449)")) : PSTR("(falha)"), die, okd ? PSTR("") : PSTR("(falha)"));
+    for (uint8_t c = 1; c <= 3; c++) {
+      uint16_t rs, rb;
+      bool a = le16(ad[k], 2 * c - 1, rs), bb = le16(ad[k], 2 * c, rb);
+      pf(F("   CH%d: shunt="), c);
+      if (a) { pfl(((int16_t)rs >> 3) * 0.04f, 2); pf(F(" mV (0x%04X)"), rs); } else pf(F("falha"));
+      pf(F("  bus="));
+      if (bb) { pfl((rb >> 3) * 0.008f, 3); pf(F(" V (0x%04X)\n"), rb); } else pf(F("falha\n"));
+    }
+  }
+  muxDesliga();
+}
+
 void setup() {
   Serial.begin(115200);
   pf(F("\n\nEPS no Arduino Nano (porte do eps.c do OBC) - comandos: v l s t a f w c\n"));
@@ -358,6 +394,7 @@ void loop() {
       case 's': varre(); break;
       case 't': epsLer(); break;
       case 'a': adcOneShot(0); adcOneShot(1); break;
+      case 'r': leTudo(); break;
       case 'c': periodico = !periodico; pf(periodico ? F("telemetria periodica LIGADA\n") : F("telemetria periodica desligada\n")); break;
       case 'f': case 'w':
         for (uint8_t b = 0; b < 2; b++) {
