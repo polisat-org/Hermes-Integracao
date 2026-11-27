@@ -50,7 +50,7 @@ for ch in checks:
 def ocupa(bytes_, baud):
     return bytes_ * 10 / baud   # 8N1 = 10 bits por byte
 
-T, PMAX, H, Z, BLOCO = 86, 2 + 20 * 28, 33, 6, 4112
+T, PMAX, H, Z, BLOCO = 86, 2 + 20 * 36, 33, 6, 4112
 RDT_HDR, RDT_FRAG, ACK, ACK_DELAY = 14, 128, 14, 0.050
 def no_ar(n):
     frags = math.ceil(n / RDT_FRAG)
@@ -75,7 +75,7 @@ dados = {
     "checks": final,
     "quadros": [
         {"nome": "Telemetria 'T'", "obc": T, "solo": num(solo[0])},
-        {"nome": "Avião (registro)", "obc": 28, "solo": num(solo[1])},
+        {"nome": "Avião (registro)", "obc": 36, "solo": num(solo[1])},
         {"nome": "Térmico 'H'", "obc": H, "solo": num(solo[2])},
         {"nome": "Azimute 'Z'", "obc": Z, "solo": num(solo[3])},
     ],

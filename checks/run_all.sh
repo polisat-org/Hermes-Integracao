@@ -121,8 +121,8 @@ g++ -std=gnu++17 -O1 -w -c -I"$SR" -DNS=sat -DSAT -DSKETCH="\"$TTC/cubesat_ttc/c
  && g++ "$OUT/r_sat.o" "$OUT/r_gnd.o" "$OUT/r_link.o" -lpthread -o "$OUT/radio_link" \
  || r TTC-ANTENA 0 "não compilou os sketches cubesat_ttc/ground_ttc no PC"
 if [ -x "$OUT/radio_link" ]; then
-  "$OUT/radio_link" "$OUT" completo                   # E32 de fábrica: 2,4 kbps, canal 0x17
-  AIR_SPED=0x1C "$OUT/radio_link" "$OUT" ciclo        # mesma carga com os dois módulos a 9,6 kbps
+  "$OUT/radio_link" "$OUT" completo                   # E32 de fábrica (2,4 kbps): o configure() passa para 4,8 kbps
+  AIR_SPED=0x1C "$OUT/radio_link" "$OUT" completo     # módulos que vieram a 9,6 kbps: também voltam a 4,8 kbps
 fi
 fi
 

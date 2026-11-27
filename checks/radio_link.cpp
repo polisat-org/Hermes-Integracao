@@ -177,7 +177,7 @@ int main(int argc, char **argv) {
       return 2;
     }
   }
-  // 'P' cheio: 20 aviões (o maior quadro do OBC, 562 B), repetindo o 1º avião real
+  // 'P' cheio: 20 aviões (o maior quadro do OBC, 722 B), repetindo o 1º avião real
   std::vector<uint8_t> P20 = {'P', 20};
   for (int i = 0; i < 20; i++) P20.insert(P20.end(), Q['P'].begin() + 2, Q['P'].begin() + 2 + sizeof(Plane_t));
 
@@ -200,14 +200,17 @@ int main(int argc, char **argv) {
     printf("[E32] configuração dos dois módulos depois do setup()\n");
     check(PAR, R[0].cfg[4] == R[1].cfg[4] && (R[0].cfg[4] & 3) == 0,
           fmt("potência: satélite OPTION 0x%02X, solo 0x%02X (20 dBm = bits 1-0 em 00)", R[0].cfg[4], R[1].cfg[4]));
+    check(PAR, (R[0].cfg[2] & 7) == 3 && (R[1].cfg[2] & 7) == 3 && (R[0].cfg[2] & 0xF8) == (sped & 0xF8),
+          fmt("taxa no ar: satélite SPED 0x%02X, solo 0x%02X (4,8 kbps = bits 2-0 em 011; módulo começou em 0x%02X; UART mantida)",
+              R[0].cfg[2], R[1].cfg[2], sped));
     check(PAR, memcmp(R[0].cfg, R[1].cfg, 4) == 0,
-          fmt("endereço/taxa/canal iguais: sat %02X%02X SPED %02X CHAN %02X × solo %02X%02X SPED %02X CHAN %02X (o configure() só muda a potência)",
+          fmt("endereço/taxa/canal iguais: sat %02X%02X SPED %02X CHAN %02X × solo %02X%02X SPED %02X CHAN %02X",
               R[0].cfg[0], R[0].cfg[1], R[0].cfg[2], R[0].cfg[3], R[1].cfg[0], R[1].cfg[1], R[1].cfg[2], R[1].cfg[3]));
     check("TTC-OBC", sat::obc().baud() == 9600, fmt("cubesat_ttc: UART do OBC a %u (OBC USART1 9600)", sat::obc().baud()));
 
     printf("[OBC -> satélite -> ar -> antena de solo -> USB] quadros reais do OBC\n");
     std::vector<std::pair<std::string, std::vector<uint8_t>>> seq = {
-        {"T telemetria", Q['T']}, {"P aviões (2)", Q['P']}, {"H térmico", Q['H']}, {"Z azimute", Q['Z']}, {"P aviões (20, 562 B)", P20}};
+        {"T telemetria", Q['T']}, {"P aviões (2)", Q['P']}, {"H térmico", Q['H']}, {"Z azimute", Q['Z']}, {"P aviões (20, 722 B)", P20}};
     size_t antes = 0;
     for (auto &[nome, q] : seq) {
       uint32_t t = millis();
@@ -237,14 +240,14 @@ int main(int argc, char **argv) {
     check(PAR, tcOk, fmt("OBC recebeu os 16 telecomandos 0x00-0x0F, uma vez cada e em ordem (%zu bytes)", nObc() - base));
     check(PAR, respOk == 16, fmt("solo devolveu 'A' cmd OK (0x00) ao PC para %d de 16 telecomandos", respOk));
 
-    printf("[simultâneo] telecomando enquanto o satélite manda o 'P' de 562 B\n");
+    printf("[simultâneo] telecomando enquanto o satélite manda o 'P' de 722 B\n");
     { size_t u0 = nUsb(), o0 = nObc();
       std::thread t([&] { obcEnvia(P20); });
       delay(800); pcEnvia(0x05); t.join();
       bool d = espera([&] { return nUsb() >= u0 + P20.size() + 3; }, 30000);
       bool c = espera([&] { return nObc() == o0 + 1; }, 5000);
       auto s = parseUsb();
-      check(PAR, d && !s.quadros.empty() && s.quadros.back() == P20, "downlink do 'P' de 562 B completo apesar do telecomando no meio");
+      check(PAR, d && !s.quadros.empty() && s.quadros.back() == P20, "downlink do 'P' de 722 B completo apesar do telecomando no meio");
       check(PAR, c && naUartDoObc.back() == 0x05, fmt("telecomando 0x05 entregue ao OBC durante o downlink (%zu byte(s))", nObc() - o0)); }
 
     printf("[perdas] fragmento de dados e ACKs perdidos no ar\n");
@@ -261,7 +264,7 @@ int main(int argc, char **argv) {
       delay(3000);
       auto s = parseUsb();
       check(PAR, d && s.quadros.size() == q0 + 1 && s.quadros.back() == P20,
-            fmt("'P' de 562 B entregue uma vez só (fragmento e ACK retransmitidos; %zu quadro(s) novo(s))", s.quadros.size() - q0));
+            fmt("'P' de 722 B entregue uma vez só (fragmento e ACK retransmitidos; %zu quadro(s) novo(s))", s.quadros.size() - q0));
       pcEnvia(0x09);
       espera([&] { return nObc() > o0; }, 20000);
       delay(6000);
@@ -271,7 +274,7 @@ int main(int argc, char **argv) {
   }
 
   // Um ciclo de missão: a cada 5 s o OBC manda 'P' (20 aviões) + 'H', 'Z' a cada 1 s; 'T' uma vez.
-  printf("[ciclo de missão] 3 ciclos de 5 s (P de 562 B + H + 5 Z), air rate %.1f kbps (estimativa)\n", taxaAr(sped) / 1000);
+  printf("[ciclo de missão] 3 ciclos de 5 s (P de 722 B + H + 5 Z), air rate %.1f kbps (estimativa)\n", taxaAr(R[0].cfg[2]) / 1000);
   { size_t q0 = parseUsb().quadros.size(); int enviados = 0;
     uint32_t ar0 = tempoArTotal[0] + tempoArTotal[1];
     std::atomic<bool> fim{false};
@@ -296,10 +299,10 @@ int main(int argc, char **argv) {
     uint32_t atraso = millis() - fimObc;
     int chegaram = (int)(parseUsb().quadros.size() - q0);
     double ocup = (tempoArTotal[0] + tempoArTotal[1] - ar0) / (double)(millis() - ini);
-    check("TTC-ANTENA", chegaram == enviados, fmt("ciclo a %.1f kbps: %d de %d quadros chegaram ao solo", taxaAr(sped) / 1000, chegaram, enviados));
+    check("TTC-ANTENA", chegaram == enviados, fmt("ciclo a %.1f kbps: %d de %d quadros chegaram ao solo", taxaAr(R[0].cfg[2]) / 1000, chegaram, enviados));
     check("TTC-ANTENA", atraso < 5000,
           fmt("ciclo a %.1f kbps: o solo terminou de receber %.1f s depois do último quadro do OBC; canal ocupado %.0f%% do tempo (estimativa)",
-              taxaAr(sped) / 1000, atraso / 1000.0, ocup * 100));
+              taxaAr(R[0].cfg[2]) / 1000, atraso / 1000.0, ocup * 100));
     printf("@@M\tciclo_%02X\t%.1f\t%.0f\n", sped, atraso / 1000.0, ocup * 100);
   }
 

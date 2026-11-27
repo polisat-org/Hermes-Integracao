@@ -1,10 +1,10 @@
 {
- "gerado": "26/11/2026 11:16",
+ "gerado": "26/11/2026 23:23",
  "versoes": [
   {
    "repo": "OBC",
    "branch": "main",
-   "commit": "9b42e76",
+   "commit": "5e44507",
    "data": "2026-11-26"
   },
   {
@@ -16,14 +16,14 @@
   {
    "repo": "TTC-Hermes",
    "branch": "main",
-   "commit": "8a36c47",
-   "data": "2026-11-24"
+   "commit": "284bab3",
+   "data": "2026-11-26"
   },
   {
    "repo": "PLD-Thermal-Hermes",
    "branch": "main",
-   "commit": "5545475",
-   "data": "2026-11-21"
+   "commit": "22a66ba",
+   "data": "2026-11-26"
   }
  ],
  "variantes": [
@@ -39,7 +39,7 @@
   {
    "par": "PLD",
    "ok": true,
-   "msg": "49 testes do hermes-simples (Python)",
+   "msg": "60 testes do hermes-simples (Python)",
    "variante": null
   },
   {
@@ -111,13 +111,13 @@
   {
    "par": "OBC-TTC",
    "ok": true,
-   "msg": "TT&C não reconheceu o quadro 'P' do OBC (58 B)",
+   "msg": "TT&C não reconheceu o quadro 'P' do OBC (74 B)",
    "variante": null
   },
   {
    "par": "OBC-TTC",
    "ok": true,
-   "msg": "tamanho do 'P' = 58 B",
+   "msg": "tamanho do 'P' = 74 B",
    "variante": null
   },
   {
@@ -291,7 +291,13 @@
   {
    "par": "TTC-ANTENA",
    "ok": true,
-   "msg": "endereço/taxa/canal iguais: sat 0000 SPED 1A CHAN 17 × solo 0000 SPED 1A CHAN 17 (o configure() só muda a potência)",
+   "msg": "taxa no ar: satélite SPED 0x1B, solo 0x1B (4,8 kbps = bits 2-0 em 011; módulo começou em 0x1A; UART mantida)",
+   "variante": null
+  },
+  {
+   "par": "TTC-ANTENA",
+   "ok": true,
+   "msg": "endereço/taxa/canal iguais: sat 0000 SPED 1B CHAN 17 × solo 0000 SPED 1B CHAN 17",
    "variante": null
   },
   {
@@ -303,31 +309,31 @@
   {
    "par": "TTC-ANTENA",
    "ok": true,
-   "msg": "quadro T telemetria (86 B) chegou idêntico na USB do solo em 0.8 s",
+   "msg": "quadro T telemetria (86 B) chegou idêntico na USB do solo em 0.5 s",
    "variante": null
   },
   {
    "par": "TTC-ANTENA",
    "ok": true,
-   "msg": "quadro P aviões (2) (58 B) chegou idêntico na USB do solo em 0.6 s",
+   "msg": "quadro P aviões (2) (74 B) chegou idêntico na USB do solo em 0.5 s",
    "variante": null
   },
   {
    "par": "TTC-ANTENA",
    "ok": true,
-   "msg": "quadro H térmico (33 B) chegou idêntico na USB do solo em 0.4 s",
+   "msg": "quadro H térmico (33 B) chegou idêntico na USB do solo em 0.3 s",
    "variante": null
   },
   {
    "par": "TTC-ANTENA",
    "ok": true,
-   "msg": "quadro Z azimute (6 B) chegou idêntico na USB do solo em 0.3 s",
+   "msg": "quadro Z azimute (6 B) chegou idêntico na USB do solo em 0.2 s",
    "variante": null
   },
   {
    "par": "TTC-ANTENA",
    "ok": true,
-   "msg": "quadro P aviões (20, 562 B) (562 B) chegou idêntico na USB do solo em 4.4 s",
+   "msg": "quadro P aviões (20, 722 B) (722 B) chegou idêntico na USB do solo em 3.8 s",
    "variante": null
   },
   {
@@ -345,7 +351,7 @@
   {
    "par": "TTC-ANTENA",
    "ok": true,
-   "msg": "downlink do 'P' de 562 B completo apesar do telecomando no meio",
+   "msg": "downlink do 'P' de 722 B completo apesar do telecomando no meio",
    "variante": null
   },
   {
@@ -357,7 +363,7 @@
   {
    "par": "TTC-ANTENA",
    "ok": true,
-   "msg": "'P' de 562 B entregue uma vez só (fragmento e ACK retransmitidos; 1 quadro(s) novo(s))",
+   "msg": "'P' de 722 B entregue uma vez só (fragmento e ACK retransmitidos; 1 quadro(s) novo(s))",
    "variante": null
   },
   {
@@ -369,25 +375,19 @@
   {
    "par": "TTC-ANTENA",
    "ok": true,
-   "msg": "ciclo a 2.4 kbps: 22 de 22 quadros chegaram ao solo",
+   "msg": "ciclo a 4.8 kbps: 22 de 22 quadros chegaram ao solo",
    "variante": null
   },
   {
    "par": "TTC-ANTENA",
    "ok": true,
-   "msg": "ciclo a 2.4 kbps: o solo terminou de receber 2.6 s depois do último quadro do OBC; canal ocupado 69% do tempo (estimativa)",
+   "msg": "ciclo a 4.8 kbps: o solo terminou de receber 0.2 s depois do último quadro do OBC; canal ocupado 47% do tempo (estimativa)",
    "variante": null
   },
   {
    "par": "TTC-ANTENA",
    "ok": true,
-   "msg": "ciclo a 9.6 kbps: 22 de 22 quadros chegaram ao solo",
-   "variante": null
-  },
-  {
-   "par": "TTC-ANTENA",
-   "ok": true,
-   "msg": "ciclo a 9.6 kbps: o solo terminou de receber 0.1 s depois do último quadro do OBC; canal ocupado 20% do tempo (estimativa)",
+   "msg": "taxa no ar: satélite SPED 0x1B, solo 0x1B (4,8 kbps = bits 2-0 em 011; módulo começou em 0x1C; UART mantida)",
    "variante": null
   },
   {
@@ -399,7 +399,7 @@
   {
    "par": "ANTENA-SOLO",
    "ok": true,
-   "msg": "quadro 'P' (aviões, 58 B) do OBC, repassado pela antena: o ground_ui reconheceu payload",
+   "msg": "quadro 'P' (aviões, 74 B) do OBC, repassado pela antena: o ground_ui reconheceu payload",
    "variante": null
   },
   {
@@ -459,8 +459,8 @@
   },
   {
    "nome": "Avião (registro)",
-   "obc": 28,
-   "solo": 28
+   "obc": 36,
+   "solo": 36
   },
   {
    "nome": "Térmico 'H'",
@@ -484,38 +484,38 @@
   }
  ],
  "uart_ttc": {
-  "bytes": 632.1666666666666,
-  "s": 0.6585069444444444
+  "bytes": 792.1666666666666,
+  "s": 0.8251736111111111
  },
  "lora": [
   {
    "kbps": 2.4,
    "seg": {
-    "P": 2.34,
+    "P": 2.966666666666667,
     "H": 0.20333333333333334,
     "Z": 0.5666666666666667,
     "T": 0.03166666666666667,
-    "ACK": 0.5541666666666667
+    "ACK": 0.6041666666666667
    }
   },
   {
    "kbps": 4.8,
    "seg": {
-    "P": 1.17,
+    "P": 1.4833333333333334,
     "H": 0.10166666666666667,
     "Z": 0.2833333333333333,
     "T": 0.015833333333333335,
-    "ACK": 0.5541666666666667
+    "ACK": 0.6041666666666667
    }
   },
   {
    "kbps": 9.6,
    "seg": {
-    "P": 0.585,
+    "P": 0.7416666666666667,
     "H": 0.050833333333333335,
     "Z": 0.14166666666666666,
     "T": 0.007916666666666667,
-    "ACK": 0.5541666666666667
+    "ACK": 0.6041666666666667
    }
   }
  ],
