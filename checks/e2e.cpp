@@ -88,8 +88,14 @@ static void testaPayload(const char *arq) {
   g_par = "PLD-TTC";
   CHECK(qP[1] == 2, "contagem no 'P' = %u", qP[1]);
   Plane_t a, b;
-  memcpy(&a, &qP[2], sizeof a);
-  memcpy(&b, &qP[2 + sizeof a], sizeof b);
+  memcpy(&a, &qP[PAYLOAD_HEADER_SIZE], sizeof a);
+  memcpy(&b, &qP[PAYLOAD_HEADER_SIZE + sizeof a], sizeof b);
+  {   // cabeçalho do 'P' (missionTask do OBC): seq, tx_met_ms = maior met_s + tempo segurando, mensagens
+    uint16_t seq; uint32_t tx, msgs;
+    memcpy(&seq, &qP[2], 2); memcpy(&tx, &qP[4], 4); memcpy(&msgs, &qP[8], 4);
+    CHECK(seq == 7 && tx == 20000 + 120, "cabeçalho do 'P': seq=%u tx_met_ms=%u (esperado 7 / 20120)", (unsigned)seq, (unsigned)tx);
+    CHECK(tx >= a.last_pos_met_ms, "latência do avião 0 = %d ms (tx_met_ms - last_pos_met_ms)", (int)(tx - a.last_pos_met_ms));
+  }
   CHECK(a.icao == 0xE48C01, "avião 0: icao 0x%06X", (unsigned)a.icao);
   CHECK(perto(a.latitude, -23.55f) && perto(a.longitude, -46.63f), "avião 0: posição %f/%f", a.latitude, a.longitude);
   CHECK(perto(a.altitude_ft, 35000) && perto(a.velocity_kt, 450.5f) && perto(a.track_deg, 90), "avião 0: alt/vel/rumo");
@@ -135,6 +141,7 @@ static void testaTelemetria() {
   CHECK(strcmp(m.angulo_apontamento, "270.5") == 0, "angulo_apontamento='%.6s'", m.angulo_apontamento);
   CHECK(m.tensao_bateria_1 == 3201 && m.carga_bateria_2 == 3304 && m.taxa_carga_descarga_bateria_1 == -35
         && m.taxa_carga_descarga_bateria_2 == 36, "baterias");
+  CHECK(m.modo == 3 && m.estado == 5 && m.ultimo_tc == 0x09 && m.resultado_tc == 2 && m.seq_t == 201, "estado do OBC (modo, estado, último TC, resultado, seq)");
 }
 
 static void testaAdcs() {

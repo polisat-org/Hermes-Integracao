@@ -50,7 +50,7 @@ for ch in checks:
 def ocupa(bytes_, baud):
     return bytes_ * 10 / baud   # 8N1 = 10 bits por byte
 
-T, PMAX, H, Z, BLOCO = 86, 2 + 20 * 36, 33, 6, 4112
+T, PMAX, H, Z, BLOCO = 91, 12 + 20 * 36, 33, 6, 4112
 RDT_HDR, RDT_FRAG, ACK, ACK_DELAY = 14, 128, 14, 0.050
 def no_ar(n):
     frags = math.ceil(n / RDT_FRAG)

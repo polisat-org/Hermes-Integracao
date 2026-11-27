@@ -28,7 +28,10 @@ int obc_payload_to_frames(const uint8_t *bloco, size_t len,
     PldCompactStats_t st;
     size_t n = pld_compact(planes, down, &st);
     *validos = st.validos; *vazios = st.vazios; *descartados = st.descartados;
-    *lenP = pld_build_frame(down, n, quadroP, PLD_DOWN_FRAME_MAX);
+    static PldMsgs_t msgs; pld_msgs_reset(&msgs);
+    PldDownHeader_t hdr = { .seq = 7, .tx_met_ms = st.met_max_s >= 0.0f ? (uint32_t)(st.met_max_s * 1000.0f) + 120U : 0U,
+                            .mensagens = pld_msgs_update(&msgs, planes) };   /* = missionTask do OBC */
+    *lenP = pld_build_frame(down, n, &hdr, quadroP, PLD_DOWN_FRAME_MAX);
     PldTcs_t tcs;
     *tcs_ok = pld_tcs_decode(&bloco[HERMES_BUFFER_SIZE], &tcs);
     *tcs_min_x100 = *tcs_ok ? pld_tcs_minima(&tcs) : PLD_TCS_TEMP_INVALIDA;
@@ -53,6 +56,7 @@ size_t obc_build_T(uint8_t *out)
     memcpy(t.angulo_apontamento, "270.5", 6);
     t.tensao_bateria_1 = 3201; t.tensao_bateria_2 = 3202; t.carga_bateria_1 = 3303; t.carga_bateria_2 = 3304;
     t.taxa_carga_descarga_bateria_1 = -35; t.taxa_carga_descarga_bateria_2 = 36;
+    t.modo = 3; t.estado = 5; t.ultimo_tc = 0x09; t.resultado_tc = 2; t.seq_t = 201;
     out[0] = 'T';                                           /* = StartTransmitTask */
     memcpy(&out[1], &t, sizeof t);
     return 1 + sizeof t;

@@ -172,14 +172,15 @@ int main(int argc, char **argv) {
   std::map<char, std::vector<uint8_t>> Q;
   for (char k : std::string("TPHZ")) {
     Q[k] = le(dir + "/" + k + ".bin");
-    if (Q[k].size() < 2 + (k == 'P' ? sizeof(Plane_t) : 0)) {
+    if (Q[k].size() < (k == 'P' ? PAYLOAD_HEADER_SIZE + sizeof(Plane_t) : 2)) {
       fprintf(stderr, "faltam os quadros do OBC em %s (%c.bin): gere com o e2e (FRAMES_DIR)\n", dir.c_str(), k);
       return 2;
     }
   }
-  // 'P' cheio: 20 aviões (o maior quadro do OBC, 722 B), repetindo o 1º avião real
-  std::vector<uint8_t> P20 = {'P', 20};
-  for (int i = 0; i < 20; i++) P20.insert(P20.end(), Q['P'].begin() + 2, Q['P'].begin() + 2 + sizeof(Plane_t));
+  // 'P' cheio: 20 aviões (o maior quadro do OBC, 732 B), repetindo o 1º avião real
+  std::vector<uint8_t> P20(Q['P'].begin(), Q['P'].begin() + PAYLOAD_HEADER_SIZE);   // cabeçalho real (seq, tx_met_ms, mensagens)
+  P20[1] = 20;
+  for (int i = 0; i < 20; i++) P20.insert(P20.end(), Q['P'].begin() + PAYLOAD_HEADER_SIZE, Q['P'].begin() + PAYLOAD_HEADER_SIZE + sizeof(Plane_t));
 
   Board bs, bg; bs.nome = "sat"; bg.nome = "solo"; bs.auxPin = bg.auxPin = AUX;
   R[0].placa = &bs; R[0].ser = &sat::radio(); R[1].placa = &bg; R[1].ser = &gnd::radio();
@@ -210,7 +211,7 @@ int main(int argc, char **argv) {
 
     printf("[OBC -> satélite -> ar -> antena de solo -> USB] quadros reais do OBC\n");
     std::vector<std::pair<std::string, std::vector<uint8_t>>> seq = {
-        {"T telemetria", Q['T']}, {"P aviões (2)", Q['P']}, {"H térmico", Q['H']}, {"Z azimute", Q['Z']}, {"P aviões (20, 722 B)", P20}};
+        {"T telemetria", Q['T']}, {"P aviões (2)", Q['P']}, {"H térmico", Q['H']}, {"Z azimute", Q['Z']}, {"P aviões (20, 732 B)", P20}};
     size_t antes = 0;
     for (auto &[nome, q] : seq) {
       uint32_t t = millis();
@@ -240,14 +241,14 @@ int main(int argc, char **argv) {
     check(PAR, tcOk, fmt("OBC recebeu os 16 telecomandos 0x00-0x0F, uma vez cada e em ordem (%zu bytes)", nObc() - base));
     check(PAR, respOk == 16, fmt("solo devolveu 'A' cmd OK (0x00) ao PC para %d de 16 telecomandos", respOk));
 
-    printf("[simultâneo] telecomando enquanto o satélite manda o 'P' de 722 B\n");
+    printf("[simultâneo] telecomando enquanto o satélite manda o 'P' de 732 B\n");
     { size_t u0 = nUsb(), o0 = nObc();
       std::thread t([&] { obcEnvia(P20); });
       delay(800); pcEnvia(0x05); t.join();
       bool d = espera([&] { return nUsb() >= u0 + P20.size() + 3; }, 30000);
       bool c = espera([&] { return nObc() == o0 + 1; }, 5000);
       auto s = parseUsb();
-      check(PAR, d && !s.quadros.empty() && s.quadros.back() == P20, "downlink do 'P' de 722 B completo apesar do telecomando no meio");
+      check(PAR, d && !s.quadros.empty() && s.quadros.back() == P20, "downlink do 'P' de 732 B completo apesar do telecomando no meio");
       check(PAR, c && naUartDoObc.back() == 0x05, fmt("telecomando 0x05 entregue ao OBC durante o downlink (%zu byte(s))", nObc() - o0)); }
 
     printf("[perdas] fragmento de dados e ACKs perdidos no ar\n");
@@ -264,7 +265,7 @@ int main(int argc, char **argv) {
       delay(3000);
       auto s = parseUsb();
       check(PAR, d && s.quadros.size() == q0 + 1 && s.quadros.back() == P20,
-            fmt("'P' de 722 B entregue uma vez só (fragmento e ACK retransmitidos; %zu quadro(s) novo(s))", s.quadros.size() - q0));
+            fmt("'P' de 732 B entregue uma vez só (fragmento e ACK retransmitidos; %zu quadro(s) novo(s))", s.quadros.size() - q0));
       pcEnvia(0x09);
       espera([&] { return nObc() > o0; }, 20000);
       delay(6000);
@@ -274,7 +275,7 @@ int main(int argc, char **argv) {
   }
 
   // Um ciclo de missão: a cada 5 s o OBC manda 'P' (20 aviões) + 'H', 'Z' a cada 1 s; 'T' uma vez.
-  printf("[ciclo de missão] 3 ciclos de 5 s (P de 722 B + H + 5 Z), air rate %.1f kbps (estimativa)\n", taxaAr(R[0].cfg[2]) / 1000);
+  printf("[ciclo de missão] 3 ciclos de 5 s (P de 732 B + H + 5 Z), air rate %.1f kbps (estimativa)\n", taxaAr(R[0].cfg[2]) / 1000);
   { size_t q0 = parseUsb().quadros.size(); int enviados = 0;
     uint32_t ar0 = tempoArTotal[0] + tempoArTotal[1];
     std::atomic<bool> fim{false};
