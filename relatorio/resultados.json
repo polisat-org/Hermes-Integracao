@@ -1,11 +1,11 @@
 {
- "gerado": "24/11/2026 15:22",
+ "gerado": "26/11/2026 11:16",
  "versoes": [
   {
    "repo": "OBC",
    "branch": "main",
-   "commit": "bb9d552",
-   "data": "2026-11-24"
+   "commit": "9b42e76",
+   "data": "2026-11-26"
   },
   {
    "repo": "ADCS",
@@ -303,7 +303,7 @@
   {
    "par": "TTC-ANTENA",
    "ok": true,
-   "msg": "quadro T telemetria (86 B) chegou idêntico na USB do solo em 0.7 s",
+   "msg": "quadro T telemetria (86 B) chegou idêntico na USB do solo em 0.8 s",
    "variante": null
   },
   {
@@ -321,7 +321,7 @@
   {
    "par": "TTC-ANTENA",
    "ok": true,
-   "msg": "quadro Z azimute (6 B) chegou idêntico na USB do solo em 0.2 s",
+   "msg": "quadro Z azimute (6 B) chegou idêntico na USB do solo em 0.3 s",
    "variante": null
   },
   {

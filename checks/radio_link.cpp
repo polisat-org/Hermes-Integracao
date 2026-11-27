@@ -36,11 +36,11 @@ namespace sat { HardwareSerial &usb(); HardwareSerial &radio(); HardwareSerial &
 namespace gnd { HardwareSerial &usb(); HardwareSerial &radio(); void roda(Board *, std::atomic<bool> &); }
 
 // ------------------------------------------------------------------ E32 e o "ar"
-static const uint8_t M0 = 21, M1 = 22, AUX = 18;   // iguais nos dois sketches
+static const uint8_t M0 = 18, M1 = 5, AUX = 15;    // iguais nos dois sketches
 struct Pacote { int de; uint32_t t0, t1; std::vector<uint8_t> b; };
 struct Radio {
   Board *placa; HardwareSerial *ser;
-  uint8_t cfg[5] = {0x00, 0x00, 0x1A, 0x17, 0x44};   // de fábrica: ADDH ADDL SPED(9600, 2,4k) CHAN(433 MHz) OPTION
+  uint8_t cfg[5] = {0x00, 0x00, 0x1A, 0x17, 0x47};   // ADDH ADDL SPED(9600, 2,4k) CHAN(433 MHz) OPTION em 10 dBm: o configure() precisa subir para 20 dBm
   std::vector<uint8_t> cmd;
   uint32_t livreEm = 0;
   std::vector<std::pair<uint32_t, uint32_t>> tx;      // intervalos em que transmitiu
@@ -68,7 +68,8 @@ static void e32Escreve(int i, const uint8_t *d, size_t n) {
   if (r.placa->pinos[M0] && r.placa->pinos[M1]) {        // modo de configuração
     r.cmd.insert(r.cmd.end(), d, d + n);
     if (r.cmd.size() >= 3 && r.cmd[0] == 0xC1 && r.cmd[1] == 0xC1 && r.cmd[2] == 0xC1) {
-      uint8_t resp[6] = {0xC1}; memcpy(resp + 1, r.cfg, 5); r.cmd.clear(); r.ser->injeta(resp, 6);
+      // O E32 real responde ao C1 C1 C1 com cabeçalho C0 (medido: C0 00 00 1A 17 44)
+      uint8_t resp[6] = {0xC0}; memcpy(resp + 1, r.cfg, 5); r.cmd.clear(); r.ser->injeta(resp, 6);
     } else if (r.cmd.size() >= 6 && (r.cmd[0] == 0xC0 || r.cmd[0] == 0xC2)) {
       memcpy(r.cfg, &r.cmd[1], 5);
       uint8_t resp[6]; resp[0] = r.cmd[0]; memcpy(resp + 1, r.cfg, 5); r.cmd.clear(); r.ser->injeta(resp, 6);

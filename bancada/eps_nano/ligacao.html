@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Ligação Nano ↔ EPS</title>
+<style>
+  :root { --bg:#f6f7f9; --fg:#1d2330; --muted:#5b6475; --pcb:#1f6b3a; --pcb2:#174f2b; --sda:#1e6fd9; --scl:#e08a00; --gnd:#222; --v5:#d22; }
+  body { margin:0; font:15px/1.45 system-ui, Segoe UI, sans-serif; background:var(--bg); color:var(--fg); }
+  main { max-width:1180px; margin:0 auto; padding:24px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  p.sub { margin:0 0 16px; color:var(--muted); }
+  svg { width:100%; height:auto; background:#fff; border:1px solid #dde1e7; border-radius:10px; }
+  table { border-collapse:collapse; margin:18px 0; width:100%; background:#fff; }
+  th, td { border:1px solid #dde1e7; padding:8px 10px; text-align:left; }
+  th { background:#eef1f5; }
+  .sw { display:inline-block; width:22px; height:5px; border-radius:2px; vertical-align:middle; margin-right:6px; }
+  .warn { background:#fff4e5; border:1px solid #f0c27a; border-radius:8px; padding:10px 14px; margin:8px 0; }
+  .ok { background:#eaf6ee; border:1px solid #9fd3ae; border-radius:8px; padding:10px 14px; margin:8px 0; }
+  code { background:#eef1f5; padding:1px 5px; border-radius:4px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Ligação: Arduino Nano → placa da EPS</h1>
+<p class="sub">Firmware <code>bancada/eps_nano/eps_nano.ino</code> · I2C 100 kHz · monitor serial 115200 · vista de cima da PCB (como na sua foto)</p>
+
+<svg id="d" viewBox="0 0 1140 700" xmlns="http://www.w3.org/2000/svg"></svg>
+
+<table>
+  <tr><th>Fio</th><th>Arduino Nano</th><th>Placa da EPS</th><th>Função</th></tr>
+  <tr><td><span class="sw" style="background:var(--sda)"></span>azul</td><td><b>A4</b></td><td><b>J1 pino 22</b> (coluna esquerda, 11ª linha)</td><td>SDA</td></tr>
+  <tr><td><span class="sw" style="background:var(--scl)"></span>laranja</td><td><b>A5</b></td><td><b>J1 pino 18</b> (coluna esquerda, 9ª linha)</td><td>SCL</td></tr>
+  <tr><td><span class="sw" style="background:var(--gnd)"></span>preto</td><td><b>GND</b></td><td><b>J2 pino 1</b> (ou 39)</td><td>terra comum</td></tr>
+  <tr><td><span class="sw" style="background:var(--v5)"></span>vermelho tracejado</td><td><b>5V</b></td><td><b>J2 pino 21</b> (5VN)</td><td><b>só se a EPS estiver sem 5 V</b> (VIN = 0 V e BATTFET desligado)</td></tr>
+</table>
+
+<div class="ok"><b>Ordem:</b> 1) fios I2C e GND com tudo desligado → 2) bateria no conector <b>BAT</b>, fonte <b>desconectada</b> (VIN = 0 V) → 3) USB do Nano no PC → 4) monitor serial 115200. O boot já faz a leitura de Fault/Status antes de configurar.</div>
+<div class="warn"><b>Antes de ligar:</b> confira com o multímetro (continuidade) J1-18 → pino 19 do PCA9548A (SCL) e J1-22 → pino 20 (SDA). A numeração do J1 foi deduzida do padrão do J2 (pad quadrado = pino 1 no canto superior direito, ímpares à direita).</div>
+<div class="warn"><b>5 V do Nano:</b> só ligue no J2-21 se a varredura mostrar <code>SDA=0 SCL=0</code> / MUX sem resposta. Se a EPS ligar o 5 V dela, tire esse fio. Nunca ligue o 5V do Nano em outro pino.</div>
+</main>
+
+<script>
+const S = document.getElementById('d'), NS = 'http://www.w3.org/2000/svg';
+const el = (t, a, txt) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; S.appendChild(e); return e; };
+const txt = (x, y, s, o = {}) => el('text', { x, y, 'font-size': o.size || 13, fill: o.fill || '#1d2330', 'font-weight': o.w || 400, 'text-anchor': o.a || 'start', 'font-family': 'system-ui,Segoe UI,sans-serif' }, s);
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+// ---------- PC ----------
+el('rect', { x: 30, y: 60, width: 150, height: 95, rx: 8, fill: '#e9edf3', stroke: '#9aa4b2' });
+txt(105, 100, 'PC', { a: 'middle', size: 18, w: 700 });
+txt(105, 122, 'monitor serial', { a: 'middle', size: 12, fill: '#5b6475' });
+txt(105, 138, '115200 (COM9)', { a: 'middle', size: 12, fill: '#5b6475' });
+el('path', { d: 'M105 155 V215', stroke: '#888', 'stroke-width': 4, fill: 'none' });
+txt(115, 190, 'USB', { size: 12, fill: '#5b6475' });
+
+// ---------- Nano ----------
+const NX = 40, NY = 215, NW = 200, NH = 330;
+el('rect', { x: NX, y: NY, width: NW, height: NH, rx: 10, fill: '#0b5394', stroke: '#063a69', 'stroke-width': 2 });
+el('rect', { x: NX + 75, y: NY - 12, width: 50, height: 22, rx: 3, fill: '#c9ced6', stroke: '#888' });
+txt(NX + NW / 2, NY + 60, 'Arduino Nano', { a: 'middle', fill: '#fff', size: 16, w: 700 });
+txt(NX + NW / 2, NY + 80, 'ATmega328P · 5 V', { a: 'middle', fill: '#cfe0f5', size: 12 });
+const nanoPins = { A4: NY + 130, A5: NY + 170, GND: NY + 230, '5V': NY + 290 };
+for (const [n, y] of Object.entries(nanoPins)) {
+  el('circle', { cx: NX + NW, cy: y, r: 7, fill: '#f2d16b', stroke: '#8a6d00' });
+  txt(NX + NW - 14, y + 5, n, { a: 'end', fill: '#fff', size: 15, w: 700 });
+}
+
+// ---------- PCB da EPS ----------
+const BX = 470, BY = 40, BW = 640, BH = 630;
+el('rect', { x: BX, y: BY, width: BW, height: BH, rx: 14, fill: css('--pcb'), stroke: css('--pcb2'), 'stroke-width': 3 });
+txt(BX + 20, BY + 30, 'Placa da EPS (vista de cima)', { fill: '#fff', size: 16, w: 700 });
+
+const P = 22;           // passo dos pinos no desenho
+const pinPos = {};      // 'J1-18' -> {x,y}
+function conector(nome, x, y, linhas, destaques) {
+  el('rect', { x: x - 16, y: y - 18, width: P + 32, height: (linhas - 1) * P + 36, rx: 4, fill: '#f2efe6', stroke: '#b9b29d' });
+  txt(x + P / 2, y - 26, nome, { a: 'middle', fill: '#fff', size: 15, w: 700 });
+  for (let r = 0; r < linhas; r++) {
+    const yy = y + r * P;
+    const pares = [[x, 2 * r + 2], [x + P, 2 * r + 1]];   // esquerda = par, direita = ímpar (pino 1 em cima à direita)
+    for (const [xx, n] of pares) {
+      const k = `${nome}-${n}`; pinPos[k] = { x: xx, y: yy };
+      const d = destaques[n];
+      if (n === 1) el('rect', { x: xx - 6, y: yy - 6, width: 12, height: 12, fill: d ? d.cor : '#c8a24a', stroke: '#7a5f20' });
+      else el('circle', { cx: xx, cy: yy, r: d ? 7 : 5, fill: d ? d.cor : '#c8a24a', stroke: d ? '#000' : '#7a5f20', 'stroke-width': d ? 1.5 : 1 });
+    }
+  }
+}
+const J1x = 700, J1y = 100, J2x = 900, J2y = 120;
+conector('J1', J1x, J1y, 24, { 18: { cor: css('--scl') }, 22: { cor: css('--sda') } });
+conector('J2', J2x, J2y, 20, { 1: { cor: '#444' }, 21: { cor: css('--v5') }, 39: { cor: '#444' }, 27: { cor: '#b9b9b9' }, 33: { cor: '#b9b9b9' } });
+
+// rótulos dos pinos
+const rot = (k, s, lado, cor) => { const p = pinPos[k]; txt(lado === 'e' ? p.x - 22 : p.x + 22, p.y + 4, s, { a: lado === 'e' ? 'end' : 'start', fill: cor || '#fff', size: 12, w: 700 }); };
+rot('J1-18', '18 SCL', 'e'); rot('J1-22', '22 SDA', 'e');
+rot('J2-1', '1 GND', 'd'); rot('J2-21', '21 5VN', 'd'); rot('J2-27', '27 13V8N', 'd', '#d9e6dc'); rot('J2-33', '33 3V3', 'd', '#d9e6dc'); rot('J2-39', '39 GND', 'd');
+txt(J1x + P / 2, J1y + 24 * P + 8, 'pares ← | → ímpares', { a: 'middle', fill: '#d9e6dc', size: 11 });
+txt(J2x + P / 2, J2y + 20 * P + 8, '□ = pino 1', { a: 'middle', fill: '#d9e6dc', size: 11 });
+
+// conectores BAT / FONTE
+function borne(x, y, nome, sub, cor) {
+  el('rect', { x, y, width: 92, height: 50, rx: 5, fill: '#f2efe6', stroke: '#b9b29d' });
+  el('rect', { x: x + 20, y: y + 14, width: 16, height: 22, fill: '#ddd', stroke: '#999' });
+  el('rect', { x: x + 56, y: y + 14, width: 16, height: 22, fill: '#ddd', stroke: '#999' });
+  txt(x + 46, y + 70, nome, { a: 'middle', fill: '#fff', size: 14, w: 700 });
+  txt(x + 46, y + 88, sub, { a: 'middle', fill: cor, size: 12, w: 700 });
+}
+borne(BX + 30, BY + 470, 'BAT', 'bateria LIGADA', '#9ff0b4');
+borne(BX + 140, BY + 470, 'FONTE', 'desconectada', '#ffb3b3');
+borne(BX + 250, BY + 470, 'FONTE', 'desconectada', '#ffb3b3');
+txt(BX + 30, BY + 590, 'VIN = 0 V para o passo "Fault/Status do IC1"', { fill: '#fff', size: 13 });
+
+// MUX (referência para conferir continuidade)
+el('rect', { x: BX + 40, y: BY + 150, width: 120, height: 80, rx: 4, fill: '#222', stroke: '#555' });
+txt(BX + 100, BY + 185, 'PCA9548A', { a: 'middle', fill: '#fff', size: 13, w: 700 });
+txt(BX + 100, BY + 203, 'MUX 0x70', { a: 'middle', fill: '#bbb', size: 11 });
+txt(BX + 100, BY + 250, 'pino 19 = SCL, 20 = SDA', { a: 'middle', fill: '#d9e6dc', size: 11 });
+txt(BX + 100, BY + 266, '(confira continuidade com J1)', { a: 'middle', fill: '#d9e6dc', size: 11 });
+
+// ---------- fios ----------
+const fio = (d, cor, tracejado) => el('path', { d, stroke: cor, 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-dasharray': tracejado ? '10 7' : 'none' });
+const nx = NX + NW;
+const a4 = nanoPins.A4, a5 = nanoPins.A5, g = nanoPins.GND, v5 = nanoPins['5V'];
+const p18 = pinPos['J1-18'], p22 = pinPos['J1-22'], p1 = pinPos['J2-1'], p21 = pinPos['J2-21'];
+fio(`M${nx} ${a5} H330 V${p18.y} H${p18.x}`, css('--scl'));
+fio(`M${nx} ${a4} H360 V${p22.y} H${p22.x}`, css('--sda'));
+const topo = 20, dir = 1128;
+fio(`M${nx} ${g} H300 V${topo} H${dir} V${p1.y} H${p1.x}`, css('--gnd'));
+fio(`M${nx} ${v5} H270 V${topo + 10} H${dir - 8} V${p21.y} H${p21.x}`, css('--v5'), true);
+
+// legendas dos fios
+txt(nx + 12, a5 - 8, 'A5 → J1-18 (SCL)', { fill: css('--scl'), size: 12, w: 700 });
+txt(nx + 12, a4 - 8, 'A4 → J1-22 (SDA)', { fill: css('--sda'), size: 12, w: 700 });
+txt(nx + 12, g - 8, 'GND → J2-1', { fill: '#222', size: 12, w: 700 });
+txt(nx + 12, v5 - 8, '5V → J2-21 (só sem 5 V na EPS)', { fill: css('--v5'), size: 12, w: 700 });
+</script>
+</body>
+</html>
